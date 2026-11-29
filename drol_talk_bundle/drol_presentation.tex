@@ -672,38 +672,260 @@ everything above still applies.}
 \end{frame}
 
 % ----------------------------------------------------------------------------
-\begin{frame}{Proposed estimator: DRoL on a label-driven confidence set}
+\begin{frame}{The method: DRoL on a label-driven plausible set}
 \begin{columns}[c]
-\column{0.46\textwidth}
+\column{0.40\textwidth}
 \centering
-\begin{tikzpicture}[scale=1.9]
+\begin{tikzpicture}[scale=1.75]
   \coordinate (A) at (0,0); \coordinate (B) at (2,0); \coordinate (C) at (1,1.73);
   \fill[ethblue!8,draw=ethblue,thick] (A)--(B)--(C)--cycle;
   \fill[todoorange!25,draw=todoorange,thick,rotate around={20:(1.35,0.55)}] (1.35,0.55) ellipse (0.45 and 0.28);
   \fill[todoorange!55,draw=todoorange,thick,rotate around={20:(1.35,0.55)}] (1.35,0.55) ellipse (0.18 and 0.11);
   \fill[tgtred] (1.35,0.55) circle (1.2pt);
-  \node[font=\tiny,tgtred] at (1.35,0.42) {$q^{\Q}$};
-  \node[font=\scriptsize,ethblue] at (1,1.9) {$m=0$: whole simplex};
-  \node[font=\scriptsize,todoorange!90!black,align=center] at (1.0,-0.25) {$m$ small $\to$ $m$ large};
+  \node[font=\tiny,tgtred] at (1.35,0.42) {$q^\circ$};
+  \node[font=\scriptsize,ethblue] at (1,1.9) {$m=0$: whole simplex (DRoL)};
+  \node[font=\scriptsize,todoorange!90!black,align=center] at (1.0,-0.25) {more labels $\to$ smaller set};
 \end{tikzpicture}
 
-\column{0.50\textwidth}
-\begin{enumerate}\small
-  \item Estimate $b$ from the $m$ labels, with a confidence box of width $\propto 1/\sqrt m$.
-  \item Keep only weights $q$ whose implied $\Gamma q$ lies in the box.
-  \item Run DRoL on this smaller set.
+\column{0.58\textwidth}
+\begin{enumerate}\footnotesize
+  \item $\widehat\Gamma$ from the $N$ unlabelled target points.
+  \item $\widehat b_l=\frac1m\sum_iY_i\,g_l(X_i)$ from the $m$ labels.
+  \item A box $|\widehat b_l-b_l|\le w_l$:
+        \textbf{level 2} (Chebyshev / median-of-means, needs a known variance bound, valid at every $m$) or
+        \textbf{level 1} (studentized / $\log m/\sqrt m$, no constants, valid as $m\to\infty$).
+  \item Plausible set $\mathcal H_m=\{q\in\Delta^L:\ |(\widehat\Gamma q)_l-\widehat b_l|\le w_l\ \forall l\}$.
+  \item Two rules on $\mathcal H_m$:
+        \textcolor{todoorange!90!black}{\textbf{reward rule}} = DRoL on $\mathcal H_m$ (point nearest $0$);
+        \textcolor{ethblue}{\textbf{regret rule}} = centre of $\mathcal H_m$.
+        Empty set $\Rightarrow$ fall back to DRoL.
 \end{enumerate}
-\footnotesize
-\textbf{Certificate.} If the box covers $b$, the true target gain is at least the robust value.\\[2pt]
-\textbf{Interpolates.} $m=0$ gives DRoL; $m\to\infty$ gives the target mixture.\\[2pt]
-\textbf{Two flavours on the set.} Reward: point nearest $0$, certificate on the gain.
-Regret: centre of the set, certificate on the error ($\le$ radius$^2$).\\[2pt]
-\textbf{Variance reduction.} Estimate $b$ as DRoL's value plus a label correction.
+{\scriptsize Computation: the reward rule is a QP in $L$ variables; the regret rule enumerates the corners of
+$\mathcal H_m$, then solves one small convex program.}
 \end{columns}
 \end{frame}
 
 % ----------------------------------------------------------------------------
-\begin{frame}{Which yardstick on a label-driven set?}
+\begin{frame}{How the proofs fit together}
+\centering
+\begin{tikzpicture}[node distance=5mm and 7mm,
+  box/.style={draw,rounded corners,align=center,font=\footnotesize,minimum height=11mm,text width=33mm},
+  key/.style={box,fill=ethblue!10,draw=ethblue},
+  prob/.style={box,fill=todoorange!12,draw=todoorange},
+  >={Stealth[length=2mm]}]
+  \node[box] (id) {\textbf{Identities}\\ $b=\Gamma q^\circ$,\\ reward $=2q^\top b-q^\top\Gamma q$};
+  \node[key,right=of id] (E) {\textbf{Good event $E$}\\ the box contains $b$\\ $\Rightarrow q^\circ\in\mathcal H_m$};
+  \node[prob,above=of E] (P) {\textbf{$E$ is likely}\\ level 2: every $m$\\ level 1: as $m\to\infty$};
+  \node[box,right=of E] (core) {\textbf{Convex geometry}\\ certificates, rates,\\ comparison with DRoL};
+  \node[box,below=of core] (main) {\textbf{Main theorems}\\ exact source functions};
+  \node[box,left=of main] (emp) {\textbf{Fully empirical}\\ widen the box by\\ $\varepsilon_N+\delta_n\widehat B$};
+  \draw[->,thick] (id) -- (E); \draw[->,thick] (P) -- (E); \draw[->,thick] (E) -- (core);
+  \draw[->,thick] (core) -- (main); \draw[->,thick] (main) -- (emp);
+\end{tikzpicture}
+
+\vspace{0.6em}
+\small
+\textbf{One idea carries everything:} only one step is random (does the box contain $b$?). Given that it does,
+every certificate and rate is a deterministic consequence of convexity, so the two levels differ only in
+how the box is built.
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{What we prove (exact source functions)}
+\small
+\begin{columns}[T]
+\column{0.49\textwidth}
+\textbf{Certificates} (on $E$, probability $\ge1-\alpha$)
+\begin{itemize}\footnotesize
+  \item reward rule: $\mathcal R_\Q(g_{\widehat q})\ \ge\ \widehat q^{\,\top}\Gamma\widehat q$
+  \item regret rule: $\|g_{\widehat p}-f_\Q\|^2\ \le\ \widehat r^{\,2}$ (squared radius of $\mathcal H_m$)
+  \item both numbers are computed from data
+\end{itemize}
+\textbf{Rates} for both rules
+\[
+\|\widehat f-f_\Q\|^2\le\min\Big\{4\bar w,\ \tfrac{4L\bar w^2}{\lambda}\Big\},\quad
+\bar w\asymp\sqrt{\tfrac{\log(L/\alpha)}{m}}
+\]
+{\footnotesize the second term if $\lambda_{\min}(\Gamma)\ge\lambda$; the first needs nothing on $\Gamma$.}
+
+\column{0.49\textwidth}
+\textbf{Assumptions}
+\begin{itemize}\footnotesize
+  \item the paper's own model, noise bound and scale $M$
+  \item \alert{not needed}: $\lambda_{\min}(\Gamma)>0$, bounded density ratios, boundedness of $Y$
+  \item added: $m$ labelled target points; for level 2 only, known bounds on $M,\sigma_\varepsilon$
+\end{itemize}
+\textbf{Why known bounds for level 2?}\\
+{\footnotesize With only ``finite variance'', no interval for a mean has guaranteed coverage at a fixed $m$
+(Bahadur--Savage). With constants only finite, as in the paper, level 1 still gives consistency, rates and
+asymptotic coverage.}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Comparison with DRoL: what is guaranteed, and what is not}
+\begin{columns}[T]
+\column{0.50\textwidth}
+\small
+On $E$, with DRoL's weights $q^{\mathrm D}$:
+\begin{enumerate}\footnotesize
+  \item \textbf{never certifies less:} $\widehat q^{\,\top}\Gamma\widehat q\ge q^{\mathrm D\top}\Gamma q^{\mathrm D}$
+  \item \textbf{worst possible error never larger:}
+        $\|g_{\widehat q}-f_\Q\|^2\le\|f_\Q\|^2-\widehat q^{\,\top}\Gamma\widehat q$
+  \item \textbf{actually better} when all DRoL weights are positive (then DRoL earns the same reward on every target)
+  \item \alert{can be worse} when a DRoL weight is $0$ (counterexample, right)
+\end{enumerate}
+
+\column{0.47\textwidth}
+\footnotesize
+\textbf{Counterexample} ($L=3$, truth $q^\circ=(0,0.2,0.8)$, box covers $b$):\\[3pt]
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& weights & guaranteed & actual \\
+\midrule
+DRoL & $(0.36,0.64,0)$ & $16.48$ & $\mathbf{22.96}$ \\
+reward rule & $(0.92,0,0.08)$ & $\mathbf{18.45}$ & $20.24$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.4em}
+DRoL's point lies on an edge that happens to be near the truth; the plausible set excludes that edge.
+\end{columns}
+
+\vspace{0.6em}
+\begin{tikzpicture}
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=5pt,text width=0.93\textwidth,font=\footnotesize]
+  {\textbf{Claim for the talk:} we never guarantee less than DRoL and our worst error is never larger; when DRoL's
+   weights are all positive we beat it on every plausible target, but not always otherwise.};
+\end{tikzpicture}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{In practice: fitted source models and an estimated $\Gamma$}
+\small
+Two things break: the target is no longer an exact mixture of the \emph{fitted} models (error $\delta_n$, the
+paper's Assumption 2), and $\widehat\Gamma\neq\Gamma$ (error $\varepsilon_N\sim1/\sqrt N$). Both are absorbed by
+widening the box:
+\[
+\widehat{\mathcal H}_m=\big\{q\in\Delta^L:\ |(\widehat\Gamma q)_l-\widehat b_l|\le w_l+\varepsilon_N+\delta_n\widehat B\big\},
+\qquad \widehat B=\big(\max_l\widehat\Gamma_{ll}+\varepsilon_N\big)^{1/2}.
+\]
+\textbf{Theorem (fully empirical estimator).} With probability at least $1-\alpha-\delta-\tau_n$:
+\begin{itemize}\footnotesize
+  \item the truth is in the set (no fallback);
+  \item reward rule: $\mathcal R_\Q(g_{\widetilde q})\ge\widetilde q^{\,\top}\widehat\Gamma\widetilde q-3\varepsilon_N-2\delta_n\big(\widetilde q^{\,\top}\widehat\Gamma\widetilde q+\varepsilon_N\big)^{1/2}$;
+  \item regret rule: $\|g_{\widetilde p}-f_\Q\|\le\sqrt{\widetilde r^{\,2}+4\varepsilon_N}+\delta_n$.
+\end{itemize}
+\footnotesize
+Guarantees are for the \emph{true} target. Only the $L^2$ model error enters the margin, and no density ratios are
+needed: the target labels replace the paper's bias correction.
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Experiment: accuracy with fitted source models}
+\centering
+\includegraphics[width=0.9\textwidth]{fig/fig_excess_risk.pdf}
+
+\vspace{-0.3em}
+\begin{itemize}\scriptsize
+  \item With $10$ labels, CS-Regret nearly halves DRoL's error in A ($0.138$ vs $0.256$): the best method with few labels
+        when the target mixes several sources. Near one source (B), DRoL-Label wins for $m\le20$ and plug-in from $m\approx50$.
+  \item DRoL-Label's fixed radius makes it plateau ($\approx0.12$ in A); data-calibrated sets keep improving ($0.058$ at $m=2000$).
+\end{itemize}
+{\tiny $L=4$, $p=5$; gradient-boosted source models on shifted source data; $N=10^5$ unlabelled points; 40 repetitions;
+our rules use the level-1 box.}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Experiment: are the certificates valid, and useful?}
+\begin{columns}[T]
+\column{0.52\textwidth}
+\footnotesize
+\textbf{How often the certificate holds} (fitted models)\\[3pt]
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+& & $m=10$ & $m=2000$ \\
+\midrule
+A & reward, level 1 & 92\% & 100\% \\
+  & regret, level 1 & 88\% & 88\% \\
+B & reward, level 1 & 92\% & 100\% \\
+  & regret, level 1 & 85\% & \alert{0\%} \\
+all & level 2 & 100\% & 100\% \\
+all & level-2 set $=\Delta^L$ & 100\% & 100\% \\
+\bottomrule
+\end{tabular}
+
+\column{0.45\textwidth}
+\footnotesize
+\begin{itemize}
+  \item \textbf{Level 2 is valid but vacuous:} the margin $\delta_n\widehat B\approx0.8$ makes the set the whole
+        simplex; certified reward $-0.86$ vs actual $0.75$.
+  \item \textbf{Level 1 without the margin is not safe:} the set shrinks around the best mixture of the
+        \emph{fitted} models, not the truth.
+  \item \alert{The bottleneck is model error on the target domain, not the number of labels.}
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Experiment: with exact source functions the theory holds}
+\centering
+\includegraphics[width=0.98\textwidth]{fig/fig_oracle.pdf}
+
+\vspace{-0.2em}
+\begin{itemize}\scriptsize
+  \item Level-1 certificates hold in $95$--$100\%$ of runs (nominal $95\%$); level 2 always holds.
+  \item Level 2 becomes informative from $m\approx2000$: at $m=20\,000$ it certifies $0.56$, above DRoL's $0.48$.
+  \item CS-Regret is the most accurate method at $m=10$ ($0.080$, vs $0.133$ for DRoL-Label and $0.249$ for DRoL).
+\end{itemize}
+\end{frame}
+
+% ============================================================================
+\section{Limitations and conclusions}
+% ============================================================================
+
+\begin{frame}{Conclusions}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{About the Problem and DRoL}
+\begin{itemize}\footnotesize
+  \item The \emph{objective} decides what ``robust'' means: reward avoids the noise artefact of
+        loss and the hardness of regret.
+  \item DRoL turns robust UDA into ``fit per source, then reweight'' with any learner.
+  \item Unlabelled target data cannot separate source mixtures, so DRoL can be maximally
+        conservative (it can even return $0$).
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{About our open problem}
+\begin{itemize}\footnotesize
+  \item \textbf{Solved (with proofs):} a few labels pin down $L$ numbers; a calibrated plausible set gives certified
+        reward and regret rules under the paper's assumptions, with rates $\sqrt{\log(L/\alpha)/m}$, or $L\log(L/\alpha)/(\lambda m)$.
+  \item \textbf{Versus DRoL:} never a weaker guarantee; actually better when DRoL's weights are positive, not always otherwise.
+  \item \textbf{Experiments:} the regret rule is the most accurate certified rule with few labels; with fitted models
+        the certificates are limited by model error.
+  \item \textbf{Open:} adapting the margin to model error; narrow finite-sample boxes for tiny $m$; when to switch
+        from reward to regret; novelty versus GART/GUARD.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}
+\vfill\centering
+\begin{beamercolorbox}[sep=14pt,center,shadow=true,rounded=true]{title}
+  {\Large Thank you!}\\[6pt]{\normalsize Questions?}
+\end{beamercolorbox}
+\vfill
+\end{frame}
+
+% ============================================================================
+\appendix
+\section*{Backup}
+% ============================================================================
+
+\begin{frame}{Backup: Which yardstick on a label-driven set?}
 \begin{columns}[c]
 \column{0.50\textwidth}
 \centering
@@ -752,144 +974,76 @@ label set $[1,1.8]$, equal noise & \textbf{1.0} & \textbf{1.4} & 1.0 \\
 \end{frame}
 
 % ----------------------------------------------------------------------------
-\begin{frame}{Proof tree (status as of today)}
+\begin{frame}{Backup: Proof tree (all steps proved)}
 \centering
 \begin{tikzpicture}[
-   lev/.style={draw,rounded corners,minimum height=10mm,text width=3.4cm,align=center,font=\scriptsize},
-   goal/.style={lev,fill=ethblue!15,draw=ethblue,text width=6.4cm},
+   lev/.style={draw,rounded corners,minimum height=13mm,text width=2.55cm,align=center,font=\scriptsize,inner sep=3pt},
+   goal/.style={lev,fill=ethblue!12,draw=ethblue,text width=10.4cm,minimum height=9mm},
+   ours/.style={lev,fill=todoorange!12,draw=todoorange},
    known/.style={lev,fill=srcgreen!12,draw=srcgreen},
-   done/.style={lev,fill=todoorange!15,draw=todoorange},
-   open/.style={lev,fill=white,draw=todoorange,dashed},
    >={Stealth[length=2mm]}]
-  \node[goal] (g) at (0,0) {\textbf{Goal:} with prob.\ $\ge 1-\alpha$, certified target reward,
-        and target gap shrinking in $m$ while never worse than DRoL};
-  \node[known] (a) at (-5.4,-1.9) {\textbf{A. DRoL identification}\\holds on any convex weight set \cit{Thm 2.1}};
-  \node[done]  (b) at (-1.8,-1.9) {\textbf{B. Reward identity}\\$b=\Gamma q^{\Q}$ under the mixture model};
-  \node[done]  (c) at (1.8,-1.9)  {\textbf{C. Certificate}\\coverage of $b$ $\Rightarrow$ reward $\ge$ robust value};
-  \node[open]  (d) at (5.4,-1.9)  {\textbf{D. Finite-sample box}\\valid for tiny $m$ (normal CI fails)};
-  \node[done]  (e) at (-1.8,-3.7) {\textbf{E. Rate}\\gap $\lesssim\sqrt{\log L/m}$; $O(L/(\lambda_{\min}m))$ if $\Gamma$ well-conditioned};
-  \node[open]  (f) at (1.8,-3.7)  {\textbf{F. Regret variant}\\certificate $\le$ radius$^2$ (shown); exact solver for large $L$?};
-  \node[open]  (h) at (5.4,-3.7)  {\textbf{G. Estimated sources}\\combine with DRoL Thm.~4.2};
-  \foreach \c in {a,b,c,d} \draw[->,thick] (\c.north)--(g.south);
-  \draw[->,thick] (e)--(b); \draw[->,thick] (f)--(e); \draw[->,thick] (h)--(d);
+  \node[goal] (g) at (0,0) {\textbf{Goal:} certified reward and regret rules on the \emph{true} target, with rates,
+        never a weaker guarantee than DRoL, also with fitted models and estimated $\Gamma$};
+  \node[ours] (c1) at (-4.8,-1.9) {\textbf{Certificates}\\reward $\ge\widehat q^{\,\top}\Gamma\widehat q$\\error $\le\widehat r^{\,2}$};
+  \node[ours] (c2) at (-1.6,-1.9) {\textbf{vs.\ DRoL}\\never weaker;\\better if weights $>0$};
+  \node[ours] (c3) at (1.6,-1.9)  {\textbf{Rates}\\$\min\{4\bar w,4L\bar w^2/\lambda\}$};
+  \node[ours] (c4) at (4.8,-1.9)  {\textbf{Fully empirical}\\widen the box by\\$\varepsilon_N+\delta_n\widehat B$};
+  \node[ours] (i1) at (-3.4,-4.3) {\textbf{Identities}\\$b=\Gamma q^\circ$\\reward $=2q^\top b-q^\top\Gamma q$};
+  \node[ours] (i2) at (0,-4.3)    {\textbf{Box contains $b$}\\level 2: every $m$\\level 1: $m\to\infty$};
+  \node[known] (i3) at (3.4,-4.3) {\textbf{DRoL on a convex set}\\paper's Thm 2.1,\\first-order optimality};
+  \foreach \c in {c1,c2,c3,c4} \draw[->,thick] (\c.north)--(g.south -| \c.north);
+  \draw[thick,gray] (-4.8,-3.1) -- (4.8,-3.1);
+  \foreach \i in {i1,i2,i3} \draw[thick,gray] (\i.north) -- (\i.north |- 0,-3.1);
+  \foreach \c in {c1,c2,c3,c4} \draw[->,thick,gray] (\c.south |- 0,-3.1) -- (\c.south);
+\end{tikzpicture}
+
+\vspace{0.3em}
+{\scriptsize
+\tikz\node[fill=todoorange!12,draw=todoorange,minimum size=2.5mm]{}; our results (proved in the note, Sections 4--8)\qquad
+\tikz\node[fill=srcgreen!12,draw=srcgreen,minimum size=2.5mm]{}; from the paper or standard tools}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Backup: first experiments (exact source models)}
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[width=0.52\textwidth,height=4.5cm,
+   title={\footnotesize Toy example ($L=2$)},
+   xlabel={\footnotesize labelled target points $m$},ylabel={\footnotesize target reward gap},
+   xmin=1.8,xmax=220,ymin=0.002,ymax=1.2,
+   legend style={font=\tiny,at={(0.5,-0.32)},anchor=north,draw=none,legend columns=3,/tikz/every even column/.append style={column sep=5pt}},
+   tick label style={font=\tiny},grid=major,grid style={gray!20}]
+  \addplot[thick,gray,dashed] table[x=m,y=drol]{toy.csv}; \addlegendentry{DRoL}
+  \addplot[thin,gray,dotted] table[x=m,y=theory]{toy.csv}; \addlegendentry{$0.61/m$}
+  \addplot[thick,black,mark=o,mark size=1.4pt] table[x=m,y=targetonly]{toy.csv}; \addlegendentry{target-only}
+  \addplot[thick,srcgreen,mark=square*,mark size=1.3pt] table[x=m,y=plugin]{toy.csv}; \addlegendentry{plug-in}
+  \addplot[thick,todoorange,mark=triangle*,mark size=1.8pt] table[x=m,y=csdrol]{toy.csv}; \addlegendentry{CS-DRoL}
+  \addplot[very thick,ethblue,mark=*,mark size=1.6pt] table[x=m,y=csregret]{toy.csv}; \addlegendentry{CS-Regret}
+\end{loglogaxis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{loglogaxis}[width=0.52\textwidth,height=4.5cm,
+   title={\footnotesize Paper-like design ($L=4$)},
+   xlabel={\footnotesize labelled target points $m$},
+   xmin=4.5,xmax=220,ymin=0.06,ymax=3.2,
+   legend style={font=\tiny,at={(0.5,-0.32)},anchor=north,draw=none,legend columns=3,/tikz/every even column/.append style={column sep=5pt}},
+   tick label style={font=\tiny},grid=major,grid style={gray!20}]
+  \addplot[thick,gray,dashed] table[x=m,y=drol]{paper.csv}; \addlegendentry{DRoL}
+  \addplot[thick,black,mark=o,mark size=1.4pt] table[x=m,y=to]{paper.csv}; \addlegendentry{target-only}
+  \addplot[thick,srcgreen,mark=square*,mark size=1.3pt] table[x=m,y=pi]{paper.csv}; \addlegendentry{plug-in}
+  \addplot[thick,todoorange,mark=triangle*,mark size=1.8pt] table[x=m,y=csr]{paper.csv}; \addlegendentry{CS-DRoL}
+  \addplot[very thick,ethblue,mark=*,mark size=1.6pt] table[x=m,y=rg]{paper.csv}; \addlegendentry{CS-Regret}
+\end{loglogaxis}
 \end{tikzpicture}
 
 \vspace{0.2em}
-{\scriptsize
-\tikz\node[fill=srcgreen!12,draw=srcgreen,minimum size=2.5mm]{}; known\quad
-\tikz\node[fill=todoorange!15,draw=todoorange,minimum size=2.5mm]{}; short proof sketched (check carefully!)\quad
-\tikz\node[draw=todoorange,dashed,minimum size=2.5mm]{}; open}
+\begin{itemize}\scriptsize
+  \item Toy: confirms $0.61/m$; the normal-approximation box covers only $74\%$ at $m=2$ (nominal $95\%$).
+  \item Paper-like: CS-Regret beats plug-in from $m\approx20$; superseded by the main experiments.
+\end{itemize}
 \end{frame}
 
 % ----------------------------------------------------------------------------
-\begin{frame}{Experiment 1: the toy example}
-\begin{columns}[c]
-\column{0.56\textwidth}
-\begin{tikzpicture}
-\begin{loglogaxis}[width=7.4cm,height=4.6cm,
-   xlabel={target labels $m$},ylabel={target reward gap},
-   xmin=1.8,xmax=220,ymin=0.002,ymax=1.2,
-   legend style={font=\tiny,at={(0.5,-0.3)},anchor=north,draw=none,legend columns=3,/tikz/every even column/.append style={column sep=4pt}},
-   tick label style={font=\scriptsize},label style={font=\small},
-   grid=major,grid style={gray!20}]
-  \addplot[very thick,ethblue] table[x=m,y=drol]{toy.csv}; \addlegendentry{DRoL}
-  \addplot[thick,gray,dashed] table[x=m,y=theory]{toy.csv}; \addlegendentry{$0.61/m$}
-  \addplot[thick,black,mark=o,mark size=1.6pt] table[x=m,y=targetonly]{toy.csv}; \addlegendentry{target-only}
-  \addplot[thick,srcgreen,mark=square*,mark size=1.4pt] table[x=m,y=plugin]{toy.csv}; \addlegendentry{plug-in reward}
-  \addplot[very thick,todoorange,mark=triangle*,mark size=2pt] table[x=m,y=csdrol]{toy.csv}; \addlegendentry{CS-DRoL}
-  \addplot[very thick,violet,mark=pentagon*,mark size=2pt] table[x=m,y=csregret]{toy.csv}; \addlegendentry{CS-Regret}
-\end{loglogaxis}
-\end{tikzpicture}
-
-\column{0.40\textwidth}
-\footnotesize
-\begin{itemize}
-  \item Confirms the proposal's $0.61/m$.
-  \item Plug-in: best for tiny $m$, \alert{no} worst-case protection.
-  \item CS-DRoL: robust, but slow (about $1/\sqrt m$).
-  \item CS-Regret: centre of the set, beats plug-in for $m\ge20$.
-  \item Box coverage: 74\% ($m=2$), 92\% ($m=10$), 96\% ($m\ge50$); target 95\%.
-\end{itemize}
-{\tiny 4000 repetitions; sources known.}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{Experiment 2: the paper's simulation design}
-\begin{columns}[c]
-\column{0.56\textwidth}
-\begin{tikzpicture}
-\begin{loglogaxis}[width=7.4cm,height=4.6cm,
-   xlabel={target labels $m$},ylabel={target reward gap},
-   xmin=4.5,xmax=220,ymin=0.06,ymax=3.2,
-   legend style={font=\tiny,at={(0.5,-0.3)},anchor=north,draw=none,legend columns=3,/tikz/every even column/.append style={column sep=4pt}},
-   tick label style={font=\scriptsize},label style={font=\small},
-   grid=major,grid style={gray!20}]
-  \addplot[very thick,ethblue] table[x=m,y=drol]{paper.csv}; \addlegendentry{DRoL}
-  \addplot[thick,black,mark=o,mark size=1.6pt] table[x=m,y=to]{paper.csv}; \addlegendentry{target-only (RF)}
-  \addplot[thick,srcgreen,mark=square*,mark size=1.4pt] table[x=m,y=pi]{paper.csv}; \addlegendentry{plug-in reward}
-  \addplot[thick,todoorange!60,mark=triangle*,mark size=2pt] table[x=m,y=cs]{paper.csv}; \addlegendentry{CS-DRoL}
-  \addplot[very thick,todoorange,mark=diamond*,mark size=2pt] table[x=m,y=csr]{paper.csv}; \addlegendentry{CS-DRoL, corrected}
-  \addplot[very thick,violet,mark=pentagon*,mark size=2pt] table[x=m,y=rg]{paper.csv}; \addlegendentry{CS-Regret}
-\end{loglogaxis}
-\end{tikzpicture}
-
-\column{0.40\textwidth}
-\footnotesize
-\begin{itemize}
-  \item Sources transfer: all source-based methods beat target-only RF.
-  \item Plug-in loses to DRoL for $m\le 20$: trusting few labels is risky.
-  \item CS-DRoL: \alert{never worse than DRoL}, modest gains.
-  \item CS-Regret: \alert{beats plug-in for $m\ge 20$} (0.09 vs 0.13 at $m=200$), error bound holds in
-        97--100\% of runs; worse than DRoL for $m\le10$.
-  \item Reward for very few labels, regret once labels pin down the set.
-\end{itemize}
-{\tiny $L=4$, $p=5$, $q^{\Q}=(0.6,0.13,0.13,0.13)$, $N=20{,}000$, 200 reps, sources known.}
-\end{columns}
-\end{frame}
-
-% ============================================================================
-\section{Limitations and conclusions}
-% ============================================================================
-
-\begin{frame}{Conclusions}
-\begin{columns}[T]
-\column{0.48\textwidth}
-\textbf{About the Problem and DRoL}
-\begin{itemize}\footnotesize
-  \item The \emph{objective} decides what ``robust'' means: reward avoids the noise artefact of
-        loss and the hardness of regret.
-  \item DRoL turns robust UDA into ``fit per source, then reweight'' with any learner.
-  \item Unlabelled target data cannot separate source mixtures, so DRoL can be maximally
-        conservative (it can even return $0$).
-\end{itemize}
-\column{0.48\textwidth}
-\textbf{About our open problem}
-\begin{itemize}\footnotesize
-  \item \textbf{Partially solved:} labels only need to estimate $L$ inner products; a confidence
-        set gives a certified, never-worse-than-DRoL estimator.
-  \item \textbf{Regret vs.\ reward:} reward is safest with very few labels; regret on the same set wins
-        once $m\gtrsim 20$, with an error certificate.
-  \item \textbf{Open:} valid boxes for tiny $m$; when to switch yardstick; regret is NP-hard for general
-        sets (we enumerate vertices, fine for small $L$); estimated source models.
-  \item \textbf{Limitations:} oracle source models, one random design, no real data yet.
-\end{itemize}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}
-\vfill\centering
-\begin{beamercolorbox}[sep=14pt,center,shadow=true,rounded=true]{title}
-  {\Large Thank you!}\\[6pt]{\normalsize Questions?}
-\end{beamercolorbox}
-\vfill
-\end{frame}
-
-% ============================================================================
-\appendix
-\section*{Backup}
-% ============================================================================
 
 \begin{frame}{Backup: Loss, regret or reward? Why the objective matters}
 \begin{columns}[c]
