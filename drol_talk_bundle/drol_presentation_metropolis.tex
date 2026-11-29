@@ -1,0 +1,1059 @@
+% ============================================================================
+%  GML26 project talk -- Distributionally Robust Learning for Multi-source
+%  Unsupervised Domain Adaptation (Wang, Bühlmann, Guo; NeurIPS 2025)
+%  arXiv:2309.02211
+%
+%  Structure follows https://sml.inf.ethz.ch/gml26/project.html
+%    Part 1  Subfield motivation + literature + reviewer view  (30%  ~5.5 min)
+%    Part 2  Open problem                                      (20%  ~3.5 min)
+%    Part 3  Key ideas for the open problem                    (30%  ~5.5 min)
+%    Part 4  Limitations and conclusions                       (20%  ~3.5 min)
+%  18 min total, two presenters x ~9 min.
+%
+%  Orange dashed boxes (\todobox) mark content YOU must supply. The course
+%  forbids LLMs for identifying the open problem, so Parts 2-4 are scaffolds.
+%  Compile: latexmk -pdf drol_presentation.tex
+% ============================================================================
+\documentclass[11pt,aspectratio=169]{beamer}
+
+\usetheme[progressbar=frametitle,numbering=fraction,sectionpage=progressbar]{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+% ---------------------------------------------------------------- colours
+\definecolor{ethblue}{HTML}{215CAF}
+\definecolor{srcgreen}{HTML}{2E8B57}
+\definecolor{tgtred}{HTML}{C0392B}
+\definecolor{todoorange}{HTML}{E67E22}
+\definecolor{softgray}{HTML}{F3F4F6}
+\setbeamercolor{frametitle}{bg=ethblue}
+\setbeamercolor{progress bar}{fg=todoorange}
+\setbeamercolor{alerted text}{fg=tgtred}
+
+% ---------------------------------------------------------------- macros
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Q}{\mathbf{Q}}
+\newcommand{\todobox}[1]{%
+  \begin{tikzpicture}
+    \node[draw=todoorange,dashed,very thick,rounded corners,fill=todoorange!6,
+          inner sep=8pt,text width=0.86\textwidth,align=left]
+         {\small\textcolor{todoorange}{\textbf{TO DO (your own work):}} #1};
+  \end{tikzpicture}}
+\newcommand{\who}[1]{\hfill{\scriptsize\textcolor{gray}{#1}}}
+\newcommand{\cit}[1]{{\scriptsize\textcolor{gray}{[#1]}}}
+
+% ---------------------------------------------------------------- title
+\title{Robust Prediction When the Target Has No Labels}
+\subtitle{Distributionally robust learning for multi-source unsupervised domain adaptation\\[2pt]
+\footnotesize Wang, Bühlmann \& Guo, NeurIPS 2025 \;(arXiv:2309.02211)}
+\author{Radmehr Karimian \and Cindy Kwok}
+\institute{Guarantees in Machine Learning (GML26) \;\textbullet\; Supervisor: \emph{Name}}
+\date{\emph{Talk date}}
+
+\begin{document}
+
+\maketitle
+
+% ============================================================================
+\begin{frame}{Roadmap}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \def\H{0.9}
+  \fill[ethblue!85]   (0,0)    rectangle (4.2,\H);
+  \fill[ethblue!55]   (4.2,0)  rectangle (7.0,\H);
+  \fill[todoorange!80](7.0,0)  rectangle (11.2,\H);
+  \fill[todoorange!50](11.2,0) rectangle (14,\H);
+  \node[white,font=\small\bfseries,align=center] at (2.1,0.45) {Subfield \& literature\\30\%};
+  \node[white,font=\small\bfseries,align=center] at (5.6,0.45) {Open problem\\20\%};
+  \node[white,font=\small\bfseries,align=center] at (9.1,0.45) {Key ideas\\30\%};
+  \node[white,font=\small\bfseries,align=center] at (12.6,0.45) {Limits \& concl.\\20\%};
+  \draw[decorate,decoration={brace,mirror,amplitude=5pt}] (0,-0.15) -- (7,-0.15)
+        node[midway,below=6pt,font=\small]{Presenter A \;($\approx$ 9 min)};
+  \draw[decorate,decoration={brace,mirror,amplitude=5pt}] (7,-0.15) -- (14,-0.15)
+        node[midway,below=6pt,font=\small]{Presenter B \;($\approx$ 9 min)};
+\end{tikzpicture}
+
+\vspace{1.2em}
+\begin{columns}[T]
+\column{0.47\textwidth}
+\textbf{Main question of the subfield}\\[2pt]
+How do we predict well on a \alert{new population} when we only have labels from
+\emph{other} populations?
+\column{0.47\textwidth}
+\textbf{Audience assumption}\\[2pt]
+You know ERM, minimax/duality and basic learning-theory rates; no domain
+adaptation background needed.
+\end{columns}
+\end{frame}
+
+% ============================================================================
+\section{Subfield: robust learning from many sources}
+% ============================================================================
+
+\begin{frame}{Motivation: labels live in the wrong place}
+\begin{columns}[c]
+\column{0.52\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.95,
+   src/.style={circle,fill=srcgreen,text=white,minimum size=7mm,font=\scriptsize\bfseries},
+   tgt/.style={circle,draw=tgtred,very thick,fill=white,text=tgtred,minimum size=7mm,font=\scriptsize\bfseries}]
+  \draw[rounded corners=12pt,fill=softgray,draw=gray!40] (-0.4,-0.3) rectangle (6.2,4.4);
+  \node[src] at (1.0,3.4) {S1}; \node[src] at (2.6,2.2) {S2};
+  \node[src] at (4.6,3.6) {S3}; \node[src] at (1.5,1.0) {S4};
+  \node[src] at (4.9,1.4) {S5};
+  \node[tgt] at (3.3,3.7) {T1}; \node[tgt] at (0.4,2.2) {T2};
+  \node[tgt] at (3.6,0.5) {T3}; \node[tgt] at (5.7,2.6) {T4};
+  \node[font=\scriptsize,gray] at (2.9,-0.05) {Beijing air-quality stations (schematic)};
+\end{tikzpicture}
+
+\vspace{2pt}
+{\scriptsize
+\tikz\node[circle,fill=srcgreen,minimum size=2.5mm,inner sep=0]{}; labelled source (PM2.5 measured)\quad
+\tikz\node[circle,draw=tgtred,thick,minimum size=2.5mm,inner sep=0]{}; target (only weather covariates)}
+
+\column{0.45\textwidth}
+\begin{itemize}
+  \item Hospitals, sensor sites, countries: each source has its own $X$-distribution
+        \emph{and} its own $X\!\to\!Y$ relation.
+  \item The target has covariates but \alert{no labels}.
+  \item Pooled ERM fits the ``average'' source and can fail badly on the target.
+  \item Privacy: often only \emph{fitted models} may leave a site.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{The setting: multi-source unsupervised domain adaptation}
+\centering
+\begin{tikzpicture}[node distance=3mm,
+   box/.style={draw,rounded corners,minimum height=9mm,minimum width=26mm,align=center,font=\small},
+   >={Stealth[length=2.5mm]}]
+  \node[box,fill=srcgreen!15,draw=srcgreen] (s1) {Source 1\\$(X,Y)\sim\mathbf P^{(1)}$};
+  \node[box,fill=srcgreen!15,draw=srcgreen,below=of s1] (s2) {Source 2\\$(X,Y)\sim\mathbf P^{(2)}$};
+  \node[below=1mm of s2] (dots) {$\vdots$};
+  \node[box,fill=srcgreen!15,draw=srcgreen,below=1mm of dots] (sL) {Source $L$\\$(X,Y)\sim\mathbf P^{(L)}$};
+  \node[box,fill=tgtred!10,draw=tgtred,right=45mm of s2,minimum width=34mm] (t)
+        {Target\\only $X\sim\Q_X$\\[1pt]{\scriptsize $\Q_{Y|X}$ unknown}};
+  \draw[->,thick,gray] (s1.east) -- node[above,sloped,font=\scriptsize]{?} (t.west);
+  \draw[->,thick,gray] (s2.east) -- (t.west);
+  \draw[->,thick,gray] (sL.east) -- (t.west);
+\end{tikzpicture}
+
+\vspace{0.6em}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\textbf{Two kinds of shift allowed}
+\begin{itemize}\small
+  \item covariate shift: $\mathbf P_X^{(l)}\neq \Q_X$
+  \item posterior drift: $\mathbf P_{Y|X}^{(l)}\neq \Q_{Y|X}$
+\end{itemize}
+\column{0.46\textwidth}
+\textbf{Consequence}\\[2pt]
+\small $\Q_{Y|X}$ is \alert{not identifiable}: no method can be optimal for the true target,
+so we ask for \emph{worst-case} guarantees instead.
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{A short history of the subfield}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+   ev/.style={align=center,font=\scriptsize,text width=2.5cm},
+   dot/.style={circle,fill=ethblue,minimum size=2.2mm,inner sep=0}]
+  \draw[very thick,gray!60,-{Stealth}] (0,0) -- (14.0,0);
+  \foreach \x/\yr in {0.9/2008,3.0/2015,5.1/2016,7.2/2020,9.3/2022,11.4/2025,13.3/2026}
+     {\node[dot] at (\x,0){}; \node[font=\scriptsize\bfseries,below=2pt] at (\x,-0.05){\yr};}
+  \node[ev,above] at (0.9,0.35) {\textbf{Mansour et al.}\\mixture-of-sources DA bounds\\(labels via weighting)};
+  \node[ev,below] at (3.0,-0.55) {\textbf{Meinshausen \& Bühlmann}\\\emph{maximin effects}:\\worst-case explained variance, linear};
+  \node[ev,above] at (5.1,0.35) {\textbf{Bühlmann \& Meinshausen}\\\emph{magging}: maximin =\\convex-hull point nearest 0};
+  \node[ev,below] at (7.2,-0.55) {\textbf{Sagawa et al.}\\GroupDRO:\\worst-group \emph{loss}};
+  \node[ev,above] at (9.3,0.35) {\textbf{Agarwal \& Zhang}\\minimax \emph{regret}\\(MRO); \textbf{Guo} '23 inference};
+  \node[ev,below,text=tgtred] at (11.4,-0.55) {\textbf{Wang, Bühlmann, Guo}\\\textbf{DRoL}: reward-DRO with\\unlabelled target, any ML};
+  \node[ev,above] at (13.1,0.35) {\textbf{Kim et al.}\\extension to\\classification};
+\end{tikzpicture}
+
+\vspace{0.4em}
+\small Three design choices separate these works:
+\textbf{(i)} what is \emph{uncertain} (groups, mixtures, $X$-shift?),
+\textbf{(ii)} what is \emph{optimised} (loss, regret, reward),
+\textbf{(iii)} which \emph{model class} (linear vs.\ black-box).
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{A story: two hospitals and a clinic without labels}
+\begin{columns}[c]
+\column{0.50\textwidth}
+\centering
+\begin{tikzpicture}[x=1.7cm,y=0.48cm]
+  \fill[tgtred!12] (-1.1,-3.3-2.4) -- (1.1,3.3-2.4) -- (1.1,3.3+2.4) -- (-1.1,-3.3+2.4) -- cycle;
+  \fill[srcgreen!30] (-1.1,-1.1-0.35) -- (1.1,1.1-0.35) -- (1.1,1.1+0.35) -- (-1.1,-1.1+0.35) -- cycle;
+  \draw[->,gray] (-1.25,0) -- (1.3,0) node[right,font=\scriptsize]{$x$};
+  \draw[->,gray] (0,-5.2) -- (0,5.3) node[above,font=\scriptsize]{$y$};
+  \draw[very thick,tgtred] (-1.1,-3.3) -- (1.1,3.3) node[right,font=\scriptsize,align=left]{B: $y=3x$\\very noisy};
+  \draw[very thick,srcgreen!70!black] (-1.1,-1.1) -- (1.1,1.1) node[right,font=\scriptsize,align=left]{A: $y=x$\\clean};
+\end{tikzpicture}
+
+{\tiny bands illustrate noise, not to scale: A has variance $0.1$, B has variance $100$}
+
+\column{0.47\textwidth}
+\begin{itemize}\small
+  \item \textbf{Hospital A}: small, clean signal, slope $1$.
+  \item \textbf{Hospital B}: strong signal, slope $3$, but very noisy measurements.
+  \item \textbf{A new clinic} has patients ($x$) but no outcomes yet. Its truth could be anything
+        \emph{between} A and B: slope $\mu\in[1,3]$.
+  \item We must ship one rule $f(x)=\beta x$ now.
+\end{itemize}
+
+\vspace{0.4em}
+\begin{tikzpicture}
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=6pt,text width=0.9\textwidth,align=center,font=\small]
+  {Which slope $\beta$ is \textbf{safe} for the clinic?};
+\end{tikzpicture}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Three yardsticks for ``safe''}
+\centering
+\begin{tikzpicture}[x=2.4cm]
+  \fill[ethblue!15] (1,-0.12) rectangle (3,0.12);
+  \draw[->,gray,thick] (-0.3,0) -- (3.6,0) node[right,font=\scriptsize]{slope $\beta$};
+  \foreach \v in {0,1,2,3} \draw[gray] (\v,-0.08) -- (\v,0.08) node[above=1pt,font=\tiny]{\v};
+  \node[font=\tiny,ethblue] at (2,-0.32) {possible truths $\mu$};
+  \node[font=\tiny,gray] at (0,-0.32) {say nothing};
+  \fill[tgtred] (3,0) circle (3pt);  \node[tgtred,font=\scriptsize\bfseries] at (3,0.8) {error};
+  \fill[srcgreen!70!black] (2,0) circle (3pt); \node[srcgreen!70!black,font=\scriptsize\bfseries] at (2,0.8) {regret};
+  \fill[ethblue] (1,0) circle (3pt); \node[ethblue,font=\scriptsize\bfseries] at (1,0.8) {gain (DRoL)};
+\end{tikzpicture}
+
+\vspace{0.2em}
+\begin{columns}[T]
+\column{0.40\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$\beta$ & worst error & worst regret & worst gain \\
+\midrule
+3 & \textbf{100} & 4 & $-3$ \\
+2 & 101 & \textbf{1} & 0 \\
+1 & 104 & 4 & \textbf{1} \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3em}
+{\scriptsize Each rule wins on its own yardstick (bold).}
+
+\column{0.56\textwidth}
+\small
+\textcolor{tgtred}{\textbf{Error}} $=$ miss$^2$ $+$ noise. The adversary's weapon is noise: it always
+sends hospital B, so $\beta=3$.\\[3pt]
+\textcolor{srcgreen!70!black}{\textbf{Regret}} $=$ error $-$ error of the \emph{best rule for that clinic}.
+Noise cancels; minimise the largest miss: middle of the range, $\beta=2$.\\[3pt]
+\textcolor{ethblue}{\textbf{Gain}} $=$ error of ``0'' $-$ error. Noise cancels; the adversary can only
+shrink the true slope: $\beta=1$, the part \emph{every} hospital agrees on.
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Plot twist: the hospitals disagree}
+\begin{columns}[c]
+\column{0.50\textwidth}
+\centering
+\begin{tikzpicture}[x=1.5cm]
+  \fill[ethblue!15] (-2,-0.12) rectangle (2,0.12);
+  \draw[->,gray,thick] (-2.6,0) -- (2.7,0) node[right,font=\scriptsize]{$\beta$};
+  \foreach \v in {-2,-1,0,1,2} \draw[gray] (\v,-0.08) -- (\v,0.08) node[above=1pt,font=\tiny]{\v};
+  \node[font=\scriptsize,srcgreen!70!black] at (2,-0.45) {A: $2x$};
+  \node[font=\scriptsize,tgtred] at (-2,-0.45) {B: $-2x$};
+  \fill[ethblue] (0,0) circle (3pt); \node[ethblue,font=\scriptsize\bfseries] at (0,0.6) {DRoL: $\beta=0$};
+\end{tikzpicture}
+
+\vspace{0.8em}
+\begin{itemize}\small
+  \item Possible truths now include $\mu=0$.
+  \item Any $\beta\neq0$ can be punished by the hospital with the opposite sign.
+  \item DRoL says nothing: \alert{it removes effects the sources disagree on}.
+  \item Regret picks the middle of the range. Here that is also $0$, but with slopes $4$ and $0$
+        regret keeps half ($\beta=2$) while DRoL drops it ($\beta=0$).
+\end{itemize}
+
+\column{0.46\textwidth}
+\begin{tikzpicture}
+  \node[draw=todoorange,thick,rounded corners,fill=todoorange!8,inner sep=7pt,text width=0.92\textwidth,font=\small]
+  {\textbf{Good}: no spurious, sign-flipping effects.\\[4pt]
+   \textbf{Bad}: if the clinic is really $90\%$ like A (true slope $1.6$), DRoL still says $0$,
+   and no amount of \emph{unlabelled} patients can change that.\\[4pt]
+   \textbf{$\Rightarrow$ our question}: a few labelled patients from the clinic should tell us
+   where $\mu$ lies.};
+\end{tikzpicture}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Why squared loss makes the story work}
+\begin{columns}[c]
+\column{0.50\textwidth}
+\centering
+\begin{tikzpicture}[x=0.72cm,y=0.75cm]
+  \node[font=\scriptsize,anchor=east] at (-0.2,2.4) {error of ``0''};
+  \fill[gray!35] (0,2.0) rectangle (3,2.8); \node[font=\scriptsize] at (1.5,2.4) {noise};
+  \fill[ethblue!40] (3,2.0) rectangle (7,2.8); \node[font=\scriptsize] at (5,2.4) {$\mu^2$};
+  \node[font=\scriptsize,anchor=east] at (-0.2,1.2) {error of $\beta$};
+  \fill[gray!35] (0,0.8) rectangle (3,1.6); \node[font=\scriptsize] at (1.5,1.2) {noise};
+  \fill[tgtred!35] (3,0.8) rectangle (4.3,1.6); \node[font=\tiny] at (3.65,1.2) {$(\mu{-}\beta)^2$};
+  \node[font=\scriptsize,anchor=east] at (-0.2,0) {error of best rule};
+  \fill[gray!35] (0,-0.4) rectangle (3,0.4); \node[font=\scriptsize] at (1.5,0) {noise};
+  \draw[dashed,gray] (3,-0.6) -- (3,3.0);
+  \draw[decorate,decoration={brace,amplitude=4pt}] (4.3,2.95) -- (7,2.95)
+       node[midway,above=5pt,font=\scriptsize,ethblue]{gain};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (3,0.65) -- (4.3,0.65)
+       node[midway,below=5pt,font=\scriptsize,srcgreen!70!black]{regret};
+\end{tikzpicture}
+
+\vspace{0.3em}
+{\scriptsize Gain compares with ``0'', regret with the best rule; the noise block cancels in both.}
+
+\column{0.47\textwidth}
+\begin{enumerate}\small
+  \item \textbf{Pythagoras.} With squared loss, error $=$ noise $+$ distance to the true mean.
+        Gain and regret both subtract two errors with the same noise, so noise disappears exactly.
+  \item \textbf{Quadratic gain.} Against any fixed mixture, the best rule is that mixture's mean.
+        The game becomes: \emph{find the point of the sources' hull closest to $0$}, a QP over $L$ weights.
+\end{enumerate}
+\vspace{0.3em}
+{\scriptsize Noise cancellation also holds for log-loss and other Bregman losses; the ``closest to $0$''
+geometry is specific to squared loss.}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Risk vs.\ regret: the same distance plus one extra term}
+\small
+\[
+\underbrace{\E_q\big[(Y-f(X))^2\big]}_{\text{risk}}
+=\underbrace{\|f-f_q\|_{\Q}^2}_{\text{regret}}
++\underbrace{\textstyle\sum_l q_l\|f^{(l)}-f_q\|_{\Q}^2+\sum_l q_l\sigma_l^2}_{\text{Bayes risk }B(q)\text{: spread $+$ noise}}
+\]
+\vspace{-0.4em}
+\begin{columns}[T]
+\column{0.30\textwidth}
+\textbf{Similar}
+\begin{itemize}\footnotesize
+  \item Your rule enters only through the distance $\|f-f_q\|^2$.
+  \item Both are convex in $f$.
+  \item Full simplex $+$ equal noise: both adversaries pick a single source, so the solutions coincide.
+\end{itemize}
+\column{0.66\textwidth}
+\textbf{Different}\\[2pt]
+\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}P{0.22\linewidth}P{0.37\linewidth}P{0.37\linewidth}@{}}
+\toprule
+& \textcolor{tgtred}{\textbf{risk}} & \textcolor{srcgreen!70!black}{\textbf{regret}} \\
+\midrule
+adversary chases & \emph{hard} targets: noisy sources, mixtures of disagreeing sources & targets far from your $f$ \\
+solution & mean of the mixture with the largest Bayes risk (saddle point) & centre of the smallest ball around all $f_q$ \\
+computation & convex QP for any convex $\mathcal H$ & NP-hard in general; easy for few vertices or a ball \\
+needs & $\sigma_l^2$ on \emph{target} $X$ (density ratios) & only source fits and $\Gamma$ \\
+\bottomrule
+\end{tabular}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{DRoL in one picture}
+\begin{columns}[c]
+\column{0.50\textwidth}
+\centering
+\begin{tikzpicture}[scale=1.25,>={Stealth[length=2.2mm]}]
+  \coordinate (O)  at (0,0);
+  \coordinate (f1) at (0.5,2.2);
+  \coordinate (f2) at (3.2,2.8);
+  \coordinate (f3) at (2.8,0.6);
+  \coordinate (fs) at (1.194,1.717);
+  \fill[ethblue!12,draw=ethblue,thick] (f1)--(f2)--(f3)--cycle;
+  \foreach \p/\n/\pos in {f1/{$f^{(1)}$}/above left,f2/{$f^{(2)}$}/above right,f3/{$f^{(3)}$}/below right}
+     {\fill[srcgreen] (\p) circle (1.6pt); \node[\pos,font=\small] at (\p){\n};}
+  \fill (O) circle (1.4pt) node[below left,font=\small]{$0$};
+  \draw[dashed,gray] (O)--(fs);
+  \fill[tgtred] (fs) circle (2pt);
+  \node[tgtred,font=\small,align=center] at (1.75,1.25) {$f^*$};
+  \draw[gray!70,->] (2.0,3.3) node[above,font=\scriptsize,black]{all mixtures of source models} -- (1.9,2.4);
+\end{tikzpicture}
+
+{\scriptsize geometry in $L^2(\Q_X)$, i.e.\ distances measured on \emph{target} covariates}
+
+\column{0.47\textwidth}
+\begin{itemize}
+  \item Adversary picks the target's $Y|X$ as any \textbf{mixture of source conditionals};
+        $X$ stays the target's.
+  \item Best response: the hull point \alert{closest to the origin}, i.e.\ a weighted
+        average $\sum_l q_l^* f^{(l)}$ of per-site models.
+  \item Weights solve a small QP on the Gram matrix $\Gamma_{kl}=\E_{\Q}[f^{(k)}f^{(l)}]$;
+        they are interpretable and can be sparse (here $q_2^*=0$).
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Two consequences of projecting onto the origin}
+\begin{columns}[T]
+\column{0.49\textwidth}
+\centering
+\textbf{Side information shrinks the set}\\[4pt]
+\begin{tikzpicture}[scale=0.95,>={Stealth[length=2mm]}]
+  \draw[->,gray] (-0.2,0) -- (4.1,0) node[below left,font=\tiny]{component 1};
+  \draw[->,gray] (0,-0.2) -- (0,3.4) node[above right,font=\tiny,xshift=-4pt]{component 2};
+  \coordinate (a) at (1.2,2.6); \coordinate (b) at (2.8,3.0); \coordinate (c) at (3.6,1.8);
+  \coordinate (d) at (2.4,0.4); \coordinate (e) at (0.6,1.6);
+  \fill[ethblue!10,draw=ethblue,thick] (a)--(b)--(c)--(d)--(e)--cycle;
+  \fill[todoorange!25,draw=todoorange,thick] (2.0,2.2)--(3.0,2.5)--(3.1,1.6)--(2.3,1.4)--cycle;
+  \foreach \p in {a,b,c,d,e} \fill[srcgreen] (\p) circle (1.8pt);
+  \fill (0,0) circle (1.5pt) node[below left,font=\scriptsize]{$0$};
+  \draw[dashed,ethblue] (0,0) -- (0.923,1.385);
+  \fill[ethblue] (0.923,1.385) circle (2.2pt) node[left=2pt,font=\scriptsize]{$f^*$};
+  \draw[dashed,todoorange!90!black] (0,0) -- (2.3,1.4);
+  \fill[todoorange!90!black] (2.3,1.4) circle (2.2pt) node[below right=0pt,font=\scriptsize]{$f^*_{\mathcal H}$};
+  \node[font=\tiny,ethblue] at (3.55,2.75) {$\Delta^L$};
+  \node[font=\tiny,todoorange!90!black] at (2.6,2.05) {$\mathcal H$};
+\end{tikzpicture}
+
+\vspace{2pt}
+{\footnotesize Full simplex: the adversary can push towards $0$.
+A smaller set $\mathcal H$ (prior, covariate matching, \alert{target labels}) keeps
+$f^*_{\mathcal H}$ away from $0$, closer to the real signal.}
+
+\column{0.49\textwidth}
+\centering
+\textbf{Heterogeneous effects are removed}\\[4pt]
+\begin{tikzpicture}[scale=0.95,>={Stealth[length=2mm]}]
+  \draw[->,gray] (-0.2,0) -- (4.4,0) node[below left,font=\tiny]{shared $f_1$};
+  \draw[->,gray] (0,-1.9) -- (0,1.9) node[above right,font=\tiny,xshift=-4pt]{sign-flipping $f_2$};
+  \draw[ethblue!40,line width=4pt] (2.2,-1.5) -- (2.2,1.4);
+  \foreach \y in {1.4,0.8,-0.4,-1.0,-1.5} \fill[srcgreen] (2.2,\y) circle (1.8pt);
+  \fill (0,0) circle (1.5pt) node[below left,font=\scriptsize]{$0$};
+  \draw[dashed,ethblue] (0,0) -- (2.2,0);
+  \fill[ethblue] (2.2,0) circle (2.2pt) node[above right=1pt and 3pt,font=\scriptsize,fill=white,inner sep=1pt]{$f^*=(f_1,0)$};
+\end{tikzpicture}
+
+\vspace{2pt}
+{\footnotesize All sources share $f_1$; $f_2$ changes sign across sources. The hull crosses
+$f_2=0$, so $f^*$ keeps $f_1$ and sets $f_2$ to $0$.
+\textbf{Our toy example} is this picture with no shared part: $f^*=0$.}
+\end{columns}
+
+\vspace{2pt}
+{\tiny Redrawn after Fig.~2 of Wang, Bühlmann \& Guo ($p=2$, $L=5$, additive source models); coordinates are illustrative.}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{From population to data: the estimation pipeline}
+\centering
+\begin{tikzpicture}[node distance=4mm,
+   st/.style={draw,rounded corners,fill=softgray,minimum height=11mm,text width=22mm,align=center,font=\scriptsize},
+   >={Stealth[length=2.3mm]}]
+  \node[st] (a) {\textbf{1. Fit per source}\\any learner\\(RF, XGBoost, NN)};
+  \node[st,right=of a] (b) {\textbf{2. Evaluate on target $X$}\\plug-in Gram matrix $\widetilde\Gamma$};
+  \node[st,right=of b,fill=todoorange!12,draw=todoorange] (c) {\textbf{3. Bias-correct}\\sample split +\\density ratios};
+  \node[st,right=of c] (d) {\textbf{4. Solve QP}\\weights $\widehat q$\\on the simplex};
+  \node[st,right=of d,fill=ethblue!12,draw=ethblue] (e) {\textbf{5. Aggregate}\\$\widehat f=\sum_l\widehat q_l\widehat f^{(l)}$};
+  \foreach \u/\v in {a/b,b/c,c/d,d/e} \draw[->,thick] (\u)--(\v);
+\end{tikzpicture}
+
+\vspace{0.8em}
+\begin{columns}[T]
+\column{0.47\textwidth}
+\textbf{Why step 3?}\\[2pt]\small
+Errors of the fitted models enter $\widetilde\Gamma$ at \emph{first order}. A held-out
+half of each source, reweighted to the target, estimates and removes that bias.
+\column{0.47\textwidth}
+\textbf{What the rates say (in words)}\\[2pt]\small
+Error of $\widehat f$ $\approx$ error of the source fits
+$+$ a correction term that is \alert{one order smaller} after bias correction
+$+$ a $1/\sqrt N$ target-sample term. Scales polynomially in the signal size $M$.
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Reviewer view: what DRoL gets right}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Strengths}
+\begin{itemize}\small
+  \item \alert{Model-agnostic}: any ML learner + a tiny QP.
+  \item Explains a real failure of GroupDRO under unequal noise.
+  \item Finite-sample rates for black-box learners via one generic ``source-fit rate''.
+  \item Interpretable source weights; priors enter as a smaller weight set.
+  \item Best worst-case reward vs.\ ERM, importance weighting, GroupDRO (simulations;
+        Beijing PM2.5 in all but one year--season).
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{Is it incremental?}
+\begin{itemize}\small
+  \item Identification (``weighted average, weights from a QP'') is close to
+        \emph{magging} (2016); the change is measuring geometry on \alert{target} $X$.
+  \item Genuinely new: the unlabelled-target formulation, the bias-corrected
+        estimator and its rates for general learners.
+  \item Verdict to discuss with supervisor: \emph{solid extension, modest conceptual novelty
+        at population level}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Reviewer view: caveats and possible overclaims}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}P{0.27\textwidth}P{0.66\textwidth}@{}}
+\toprule
+\textbf{Issue} & \textbf{Why it matters} \\
+\midrule
+Target inside the hull & Guarantee is only over mixtures of sources; a target outside the hull is not covered,
+and Thm.~4.3 compares to $f^*$, not to the target-optimal model. \\
+Bounded density ratios & Bias correction needs $\omega^{(l)}\in[c_1,c_2]$, exactly what fails under the
+\emph{strong} covariate shift that motivates the paper. \\
+$\lambda_{\min}(\Gamma)>0$ & Similar sources make $\Gamma$ ill-conditioned; the effect on the weights is not quantified. \\
+Choice of ``null'' model & Reward is relative to predicting $0$; shifting $Y$ by a constant can change $f^*$
+(only equivariant for centred $Y$). \emph{To verify.} \\
+Privacy framing & ``Only models are shared'', yet target covariates are sent to each source for density ratios. \\
+Reporting & Results mostly in figures; $n_l$ in Fig.~5 caption ($2000$) vs.\ text ($1000$). \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Checking the proofs with LLMs}
+\small Course requirement: use LLMs to check proofs/code, then verify every raised issue yourselves.
+
+\vspace{0.4em}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}P{0.20\textwidth}P{0.36\textwidth}P{0.17\textwidth}P{0.17\textwidth}@{}}
+\toprule
+\textbf{Result} & \textbf{Issue raised by LLM} & \textbf{Real?} & \textbf{Severity} \\
+\midrule
+Thm.~2.1 (identif.) & \emph{e.g.\ minimax swap needs compactness of $\mathcal F$?} & \emph{yes / no} & \emph{minor / major} \\
+Thm.~4.2 (bias corr.) & \emph{\dots} & & \\
+Code (DRoL repo) & \emph{\dots} & & \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\todobox{run the checks, keep only issues you verified by hand, and report LLM mistakes as well (needed for the report appendix).}
+\end{frame}
+
+% ============================================================================
+\section{Open problem: what if a few target labels exist?}
+% ============================================================================
+
+\begin{frame}{When DRoL returns zero}
+\begin{columns}[c]
+\column{0.50\textwidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>={Stealth[length=2.2mm]}]
+  \draw[ethblue,line width=3pt,opacity=0.25] (-2.3,0) -- (2.3,0);
+  \fill[srcgreen] (2.3,0) circle (3pt) node[right=3pt,font=\small]{$f^{(1)}\!=x$};
+  \fill[srcgreen] (-2.3,0) circle (3pt) node[left=3pt,font=\small]{$f^{(2)}\!=-x$};
+  \fill[ethblue] (0,0) circle (3pt) node[below=4pt,font=\small,ethblue]{DRoL: $f^*=0$};
+  \fill[tgtred] (1.84,0) circle (3pt) node[below=4pt,font=\small,tgtred,xshift=4pt]{target};
+  \draw[<->,thick,gray] (0,0.75) -- node[above,font=\scriptsize,black]{gap $=0.64$} (1.84,0.75);
+  \node[font=\scriptsize,gray,align=center] at (0,-1.4)
+     {hull of source models $=$ segment; the point nearest $0$ is $0$ itself};
+\end{tikzpicture}
+
+\vspace{0.4em}
+{\scriptsize $X=\pm1$ equally likely, $Y^{(1)}=X+\varepsilon$, $Y^{(2)}=-X+\varepsilon$,
+target $Y|X = 0.9\,\mathbf P^{(1)}+0.1\,\mathbf P^{(2)}$.}
+
+\column{0.46\textwidth}
+\begin{itemize}\small
+  \item The target \alert{is} inside DRoL's uncertainty class, yet DRoL predicts $0$.
+  \item Not a finite-sample effect: the gap of $0.64$ stays with infinite source data and
+        infinite target covariates.
+  \item Reason: every mixture has the \emph{same} $\Q_X$, so unlabelled target data cannot tell
+        them apart.
+  \item With only $m$ target labels, a simple estimate already reaches gap
+        $0.61/m$ ($=0.061$ at $m=10$).
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Our follow-up question}
+\centering
+\begin{tikzpicture}
+  \node[draw=ethblue,very thick,rounded corners,fill=ethblue!6,inner sep=10pt,
+        text width=0.82\textwidth,align=center,font=\normalsize]
+  {Can a \textbf{few target labels} estimate the target reward well enough to remove DRoL's
+   conservatism, while \textbf{keeping calibrated worst-case protection} and beating
+   target-only learning when the sources transfer?};
+\end{tikzpicture}
+
+\vspace{0.8em}
+\begin{columns}[T]
+\column{0.47\textwidth}
+\textbf{Why this is the right next question}
+\begin{itemize}\small
+  \item Labels are the \emph{only} information that separates the mixtures.
+  \item In practice a handful of labelled target cases is common (pilot study, audit).
+  \item DRoL's own Sec.~5.2 uses labels only as a heuristic prior, without guarantees.
+\end{itemize}
+\column{0.47\textwidth}
+\textbf{The two failure modes to avoid}
+\begin{itemize}\small
+  \item \emph{Trust labels fully}: overfits when $m$ is tiny.
+  \item \emph{Ignore labels}: DRoL's gap never shrinks.
+  \item Goal: a \alert{calibrated transition} from $m=0$ (DRoL) to $m\to\infty$ (target-optimal).
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Is it new? Closest work}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}P{0.20\textwidth}P{0.24\textwidth}P{0.24\textwidth}P{0.24\textwidth}@{}}
+\toprule
+& \textbf{How labels enter} & \textbf{Models} & \textbf{Guarantee} \\
+\midrule
+DRoL Sec.~5.2 & labels set a prior ball for the weights & any learner & none for the labelled variant \\
+GART / TransDRO \cit{Xiong, Guo, Cai} & keep mixtures whose target error is within $\tau$ & linear, high-dim & rate $\le$ target-only; faster if sources transfer \\
+GUARD \cit{Xiong, Guo, Cai, 2026} & labels + unlabelled $X$, cross-fitting, penalty $\lambda$ & linear update of a deployed model & asymptotic CI for a projected coefficient \\
+\textbf{Ours (planned)} & labels estimate the $L$ numbers of the \alert{reward functional} & any learner & \alert{finite-sample} certificate on target reward \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\todobox{GUARD is very close. Read it fully and agree with your supervisor on the exact
+difference before the talk.}
+\end{frame}
+
+% ============================================================================
+\section{Key ideas: labels only need to pin down $L$ numbers}
+% ============================================================================
+
+\begin{frame}{Key observation: split the reward into two parts}
+\begin{columns}[c]
+\column{0.52\textwidth}
+\centering
+\begin{tikzpicture}[
+   box/.style={draw,rounded corners,minimum height=12mm,text width=30mm,align=center,font=\small},
+   >={Stealth[length=2.3mm]}]
+  \node[box,fill=softgray] (u) at (0,0.9) {\textbf{many unlabelled $X$}\\$\Gamma$: $L\times L$ Gram matrix};
+  \node[box,fill=todoorange!12,draw=todoorange] (l) at (0,-0.9) {\textbf{few labelled $(X,Y)$}\\$b_l=\E_{\Q}[Y f^{(l)}(X)]$};
+  \node[box,fill=ethblue!12,draw=ethblue,text width=27mm] (r) at (4.3,0)
+       {target reward of\\any mixture $q$:\\[2pt]$2\,q^\top b-q^\top\Gamma q$};
+  \draw[->,thick] (u.east) -- (r.west); \draw[->,thick] (l.east) -- (r.west);
+\end{tikzpicture}
+
+\column{0.45\textwidth}
+\begin{itemize}\small
+  \item The target reward of a mixture of sources is \alert{known up to $L$ inner products} $b$.
+  \item If the target is a mixture $q^{\Q}$, then $b=\Gamma q^{\Q}$.
+  \item So labels must estimate $L$ numbers, \emph{not} a whole regression function.
+  \item This is why few labels can be enough when $L$ is small.
+\end{itemize}
+\end{columns}
+
+\vspace{0.5em}
+{\scriptsize Toy example: $\Gamma$ is singular ($f^{(2)}=-f^{(1)}$), which violates DRoL's rate assumptions;
+everything above still applies.}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Proposed estimator: DRoL on a label-driven confidence set}
+\begin{columns}[c]
+\column{0.46\textwidth}
+\centering
+\begin{tikzpicture}[scale=1.9]
+  \coordinate (A) at (0,0); \coordinate (B) at (2,0); \coordinate (C) at (1,1.73);
+  \fill[ethblue!8,draw=ethblue,thick] (A)--(B)--(C)--cycle;
+  \fill[todoorange!25,draw=todoorange,thick,rotate around={20:(1.35,0.55)}] (1.35,0.55) ellipse (0.45 and 0.28);
+  \fill[todoorange!55,draw=todoorange,thick,rotate around={20:(1.35,0.55)}] (1.35,0.55) ellipse (0.18 and 0.11);
+  \fill[tgtred] (1.35,0.55) circle (1.2pt);
+  \node[font=\tiny,tgtred] at (1.35,0.42) {$q^{\Q}$};
+  \node[font=\scriptsize,ethblue] at (1,1.9) {$m=0$: whole simplex};
+  \node[font=\scriptsize,todoorange!90!black,align=center] at (1.0,-0.25) {$m$ small $\to$ $m$ large};
+\end{tikzpicture}
+
+\column{0.50\textwidth}
+\begin{enumerate}\small
+  \item Estimate $b$ from the $m$ labels, with a confidence box of width $\propto 1/\sqrt m$.
+  \item Keep only weights $q$ whose implied $\Gamma q$ lies in the box.
+  \item Run DRoL on this smaller set.
+\end{enumerate}
+\footnotesize
+\textbf{Certificate.} If the box covers $b$, the true target gain is at least the robust value.\\[2pt]
+\textbf{Interpolates.} $m=0$ gives DRoL; $m\to\infty$ gives the target mixture.\\[2pt]
+\textbf{Two flavours on the set.} Reward: point nearest $0$, certificate on the gain.
+Regret: centre of the set, certificate on the error ($\le$ radius$^2$).\\[2pt]
+\textbf{Variance reduction.} Estimate $b$ as DRoL's value plus a label correction.
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Which yardstick on a label-driven set?}
+\begin{columns}[c]
+\column{0.50\textwidth}
+\centering
+\begin{tikzpicture}[x=2.6cm]
+  \fill[ethblue!15] (0,-0.12) rectangle (2,0.12);
+  \fill[todoorange!45] (1,-0.12) rectangle (1.8,0.12);
+  \draw[->,gray,thick] (-0.25,0) -- (2.4,0) node[right,font=\scriptsize]{$f$};
+  \foreach \v in {0,1,2} \draw[gray] (\v,-0.08) -- (\v,0.08) node[above=1pt,font=\tiny]{\v};
+  \node[font=\tiny,srcgreen!70!black] at (2,-0.35) {source 1: $2$};
+  \node[font=\tiny,srcgreen!70!black] at (0,-0.35) {source 2: $0$};
+  \node[font=\tiny,todoorange!90!black] at (1.4,-0.62) {set after labels};
+  \fill[tgtred] (1,0) circle (3pt);
+  \node[tgtred,font=\scriptsize\bfseries,align=center] at (0.85,0.75) {risk $=$ reward\\$1.0$};
+  \fill[srcgreen!70!black] (1.4,0) circle (3pt);
+  \node[srcgreen!70!black,font=\scriptsize\bfseries,align=center] at (1.55,0.75) {regret\\$1.4$};
+\end{tikzpicture}
+
+\vspace{0.6em}
+\scriptsize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+case & risk & regret & reward \\
+\midrule
+full simplex, equal noise & 1.0 & 1.0 & 0.0 \\
+full simplex, source 2 noisier & \textbf{0.0} & 1.0 & 0.0 \\
+label set $[1,1.8]$, equal noise & \textbf{1.0} & \textbf{1.4} & 1.0 \\
+\bottomrule
+\end{tabular}
+
+\column{0.46\textwidth}
+\small
+\begin{itemize}
+  \item With noisier sources, \textcolor{tgtred}{risk} simply follows the noisy one.
+  \item On a \emph{restricted} set, risk and regret differ \alert{even with equal noise}: risk sits where
+        the sources' spread is largest, regret in the middle of the set.
+  \item Restricted sets are exactly what target labels produce.
+\end{itemize}
+\vspace{0.3em}
+\begin{tikzpicture}
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=6pt,text width=0.92\textwidth,font=\footnotesize]
+  {\textbf{For our extension:} risk is out (chases noise, needs $\sigma^2$ on the target).
+   Reward is safest with very few labels; regret is least biased once the set is small.};
+\end{tikzpicture}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Proof tree (status as of today)}
+\centering
+\begin{tikzpicture}[
+   lev/.style={draw,rounded corners,minimum height=10mm,text width=3.4cm,align=center,font=\scriptsize},
+   goal/.style={lev,fill=ethblue!15,draw=ethblue,text width=6.4cm},
+   known/.style={lev,fill=srcgreen!12,draw=srcgreen},
+   done/.style={lev,fill=todoorange!15,draw=todoorange},
+   open/.style={lev,fill=white,draw=todoorange,dashed},
+   >={Stealth[length=2mm]}]
+  \node[goal] (g) at (0,0) {\textbf{Goal:} with prob.\ $\ge 1-\alpha$, certified target reward,
+        and target gap shrinking in $m$ while never worse than DRoL};
+  \node[known] (a) at (-5.4,-1.9) {\textbf{A. DRoL identification}\\holds on any convex weight set \cit{Thm 2.1}};
+  \node[done]  (b) at (-1.8,-1.9) {\textbf{B. Reward identity}\\$b=\Gamma q^{\Q}$ under the mixture model};
+  \node[done]  (c) at (1.8,-1.9)  {\textbf{C. Certificate}\\coverage of $b$ $\Rightarrow$ reward $\ge$ robust value};
+  \node[open]  (d) at (5.4,-1.9)  {\textbf{D. Finite-sample box}\\valid for tiny $m$ (normal CI fails)};
+  \node[done]  (e) at (-1.8,-3.7) {\textbf{E. Rate}\\gap $\lesssim\sqrt{\log L/m}$; $O(L/(\lambda_{\min}m))$ if $\Gamma$ well-conditioned};
+  \node[open]  (f) at (1.8,-3.7)  {\textbf{F. Regret variant}\\certificate $\le$ radius$^2$ (shown); exact solver for large $L$?};
+  \node[open]  (h) at (5.4,-3.7)  {\textbf{G. Estimated sources}\\combine with DRoL Thm.~4.2};
+  \foreach \c in {a,b,c,d} \draw[->,thick] (\c.north)--(g.south);
+  \draw[->,thick] (e)--(b); \draw[->,thick] (f)--(e); \draw[->,thick] (h)--(d);
+\end{tikzpicture}
+
+\vspace{0.2em}
+{\scriptsize
+\tikz\node[fill=srcgreen!12,draw=srcgreen,minimum size=2.5mm]{}; known\quad
+\tikz\node[fill=todoorange!15,draw=todoorange,minimum size=2.5mm]{}; short proof sketched (check carefully!)\quad
+\tikz\node[draw=todoorange,dashed,minimum size=2.5mm]{}; open}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Experiment 1: the toy example}
+\begin{columns}[c]
+\column{0.56\textwidth}
+\begin{tikzpicture}
+\begin{loglogaxis}[width=7.4cm,height=4.6cm,
+   xlabel={target labels $m$},ylabel={target reward gap},
+   xmin=1.8,xmax=220,ymin=0.002,ymax=1.2,
+   legend style={font=\tiny,at={(0.5,-0.3)},anchor=north,draw=none,legend columns=3,/tikz/every even column/.append style={column sep=4pt}},
+   tick label style={font=\scriptsize},label style={font=\small},
+   grid=major,grid style={gray!20}]
+  \addplot[very thick,ethblue] table[x=m,y=drol]{toy.csv}; \addlegendentry{DRoL}
+  \addplot[thick,gray,dashed] table[x=m,y=theory]{toy.csv}; \addlegendentry{$0.61/m$}
+  \addplot[thick,black,mark=o,mark size=1.6pt] table[x=m,y=targetonly]{toy.csv}; \addlegendentry{target-only}
+  \addplot[thick,srcgreen,mark=square*,mark size=1.4pt] table[x=m,y=plugin]{toy.csv}; \addlegendentry{plug-in reward}
+  \addplot[very thick,todoorange,mark=triangle*,mark size=2pt] table[x=m,y=csdrol]{toy.csv}; \addlegendentry{CS-DRoL}
+  \addplot[very thick,violet,mark=pentagon*,mark size=2pt] table[x=m,y=csregret]{toy.csv}; \addlegendentry{CS-Regret}
+\end{loglogaxis}
+\end{tikzpicture}
+
+\column{0.40\textwidth}
+\footnotesize
+\begin{itemize}
+  \item Confirms the proposal's $0.61/m$.
+  \item Plug-in: best for tiny $m$, \alert{no} worst-case protection.
+  \item CS-DRoL: robust, but slow (about $1/\sqrt m$).
+  \item CS-Regret: centre of the set, beats plug-in for $m\ge20$.
+  \item Box coverage: 74\% ($m=2$), 92\% ($m=10$), 96\% ($m\ge50$); target 95\%.
+\end{itemize}
+{\tiny 4000 repetitions; sources known.}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Experiment 2: the paper's simulation design}
+\begin{columns}[c]
+\column{0.56\textwidth}
+\begin{tikzpicture}
+\begin{loglogaxis}[width=7.4cm,height=4.6cm,
+   xlabel={target labels $m$},ylabel={target reward gap},
+   xmin=4.5,xmax=220,ymin=0.06,ymax=3.2,
+   legend style={font=\tiny,at={(0.5,-0.3)},anchor=north,draw=none,legend columns=3,/tikz/every even column/.append style={column sep=4pt}},
+   tick label style={font=\scriptsize},label style={font=\small},
+   grid=major,grid style={gray!20}]
+  \addplot[very thick,ethblue] table[x=m,y=drol]{paper.csv}; \addlegendentry{DRoL}
+  \addplot[thick,black,mark=o,mark size=1.6pt] table[x=m,y=to]{paper.csv}; \addlegendentry{target-only (RF)}
+  \addplot[thick,srcgreen,mark=square*,mark size=1.4pt] table[x=m,y=pi]{paper.csv}; \addlegendentry{plug-in reward}
+  \addplot[thick,todoorange!60,mark=triangle*,mark size=2pt] table[x=m,y=cs]{paper.csv}; \addlegendentry{CS-DRoL}
+  \addplot[very thick,todoorange,mark=diamond*,mark size=2pt] table[x=m,y=csr]{paper.csv}; \addlegendentry{CS-DRoL, corrected}
+  \addplot[very thick,violet,mark=pentagon*,mark size=2pt] table[x=m,y=rg]{paper.csv}; \addlegendentry{CS-Regret}
+\end{loglogaxis}
+\end{tikzpicture}
+
+\column{0.40\textwidth}
+\footnotesize
+\begin{itemize}
+  \item Sources transfer: all source-based methods beat target-only RF.
+  \item Plug-in loses to DRoL for $m\le 20$: trusting few labels is risky.
+  \item CS-DRoL: \alert{never worse than DRoL}, modest gains.
+  \item CS-Regret: \alert{beats plug-in for $m\ge 20$} (0.09 vs 0.13 at $m=200$), error bound holds in
+        97--100\% of runs; worse than DRoL for $m\le10$.
+  \item Reward for very few labels, regret once labels pin down the set.
+\end{itemize}
+{\tiny $L=4$, $p=5$, $q^{\Q}=(0.6,0.13,0.13,0.13)$, $N=20{,}000$, 200 reps, sources known.}
+\end{columns}
+\end{frame}
+
+% ============================================================================
+\section{Limitations and conclusions}
+% ============================================================================
+
+\begin{frame}{Conclusions}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{About the subfield and DRoL}
+\begin{itemize}\footnotesize
+  \item The \emph{objective} decides what ``robust'' means: reward avoids the noise artefact of
+        loss and the hardness of regret.
+  \item DRoL turns robust UDA into ``fit per source, then reweight'' with any learner.
+  \item Unlabelled target data cannot separate source mixtures, so DRoL can be maximally
+        conservative (it can even return $0$).
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{About our open problem}
+\begin{itemize}\footnotesize
+  \item \textbf{Partially solved:} labels only need to estimate $L$ inner products; a confidence
+        set gives a certified, never-worse-than-DRoL estimator.
+  \item \textbf{Regret vs.\ reward:} reward is safest with very few labels; regret on the same set wins
+        once $m\gtrsim 20$, with an error certificate.
+  \item \textbf{Open:} valid boxes for tiny $m$; when to switch yardstick; regret is NP-hard for general
+        sets (we enumerate vertices, fine for small $L$); estimated source models.
+  \item \textbf{Limitations:} oracle source models, one random design, no real data yet.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}[standout]
+Thank you!\\[6pt]
+{\normalsize Questions?}
+\end{frame}
+
+% ============================================================================
+\appendix
+\section*{Backup}
+% ============================================================================
+
+\begin{frame}{Backup: Loss, regret or reward? Why the objective matters}
+\begin{columns}[c]
+\column{0.50\textwidth}
+\begin{tikzpicture}
+\begin{axis}[width=7.2cm,height=4.4cm,
+   xlabel={noise gap $\sigma_1^2-\sigma_2^2$},
+   ylabel={weight on source 1},
+   xmin=-1.5,xmax=1.5,ymin=-0.05,ymax=1.05,ytick={0,0.5,1},
+   legend style={font=\scriptsize,at={(0.5,-0.42)},anchor=north,draw=none,legend columns=1},
+   tick label style={font=\scriptsize},label style={font=\small},
+   grid=major,grid style={gray!20}]
+  \addplot[very thick,tgtred,domain=-1.5:1.5,samples=200]
+     {max(0,min(1,0.5+x/1.9))};
+  \addlegendentry{worst-case loss (GroupDRO)}
+  \addplot[very thick,ethblue,domain=-1.5:1.5] {0.632};
+  \addlegendentry{worst-case reward (DRoL)}
+  \addplot[very thick,dashed,srcgreen,domain=-1.5:1.5] {0.5};
+  \addlegendentry{worst-case regret}
+\end{axis}
+\end{tikzpicture}
+
+{\tiny Two sources, fixed source functions; weights from the paper's closed forms
+(Cor.~2.1, Thm.~2.1, Cor.~2.2). Our own illustration.}
+
+\column{0.47\textwidth}
+\textbf{Worst-case loss}: the noisiest source dominates the worst case, so the robust model
+\alert{collapses onto it}, an artefact of noise, not of signal.
+
+\medskip
+\textbf{Worst-case regret}: noise cancels, but for general convex
+uncertainty sets the problem is NP-hard.
+
+\medskip
+\textbf{Worst-case reward} (explained variance vs.\ predicting $0$): noise-free and a
+convex QP. This is the maximin idea of 2015, now with an unlabelled target.
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Backup: Where does the noise go? Squared loss vs.\ reward}
+\small
+Target $T_\gamma$: $X\sim\Q_X$, $Y|X\sim\sum_l\gamma_l\mathbf P^{(l)}_{Y|X}$, mean $f_\gamma=\sum_l\gamma_l f^{(l)}$,
+noise $\sigma_l^2=\E_{\Q}[\mathrm{Var}_l(Y|X)]$.
+\begin{align*}
+\text{loss:}\quad \E_{T_\gamma}\big[(Y-f)^2\big]&=
+\underbrace{\|f_\gamma-f\|_{\Q}^2}_{\text{signal mismatch}}
++\underbrace{\textstyle\sum_l\gamma_l\|f^{(l)}-f_\gamma\|_{\Q}^2}_{\text{spread between sources}}
++\underbrace{\textstyle\sum_l\gamma_l\sigma_l^2}_{\text{noise}}\\[-2pt]
+\text{reward:}\quad \E_{T_\gamma}\big[2Yf-f^2\big]&=2\langle f,f_\gamma\rangle_{\Q}-\|f\|_{\Q}^2
+\qquad\text{(linear in $Y$: only the mean $f_\gamma$ survives)}
+\end{align*}
+
+\vspace{-0.3em}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}P{0.22\textwidth}P{0.37\textwidth}P{0.33\textwidth}@{}}
+\toprule
+& \textbf{worst-case squared loss} & \textbf{worst-case reward (DRoL)} \\
+\midrule
+uses of $Y|X$ & mean \emph{and} variance & mean only \\
+noise $\sigma_l^2$ & adversary moves to noisy sources & no effect \\
+solution, $\mathcal H=\Delta^L$ & $\min_f\max_l\{\|f-f^{(l)}\|^2+\sigma_l^2\}$ (noise-shifted Chebyshev centre) & hull point nearest $0$ \\
+sign-flipping part & centred at the midpoint of its range & set to $0$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3em}
+\textbf{Beyond squared loss:} works whenever the loss is affine in $Y$ after removing a $Y$-only term
+(Bregman losses: squared, log-loss, Poisson). Quantile loss sees the whole law of $Y|X$; there one needs
+regret, which is harder to optimise.
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Backup: Why the origin? Reward turns into a minimum-norm problem}
+\begin{columns}[T]
+\column{0.58\textwidth}
+\small
+\textbf{1. Only the conditional mean matters.} For a mixture $\gamma$, write
+$g_\gamma=\sum_l \gamma_l f^{(l)}$. The $Y^2$ terms cancel and
+\[
+  \mathbf R_\gamma(f)=\E_{\Q}\!\big[2f(X)g_\gamma(X)-f(X)^2\big]
+  =2\langle f,g_\gamma\rangle_{\Q}-\|f\|_{\Q}^2 .
+\]
+\textbf{2. Swap max and min} (Sion: concave in $f$, linear in $g$, the set
+$\mathcal C_{\mathcal H}=\{g_\gamma:\gamma\in\mathcal H\}$ is compact and convex).
+For a fixed $g$ the best reply is $f=g$, with value $\|g\|_{\Q}^2$.
+
+\medskip
+\textbf{3. Hence}
+\[
+  f^*_{\mathcal H}=\arg\min_{g\in\mathcal C_{\mathcal H}}\|g-0\|_{\Q}^2 ,
+\]
+the $L^2(\Q_X)$ projection of the origin onto $\mathcal C_{\mathcal H}$.
+
+\column{0.38\textwidth}
+\begin{tikzpicture}
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=7pt,text width=0.9\textwidth,font=\small]
+  {\textbf{What is ``$0$''?}\\[2pt]
+   The \emph{null predictor} $f(x)\equiv 0$ (in a linear model, $\beta=0$).\\[4pt]
+   The reward measures how much better $f$ is than predicting $0$, so the adversary wins by pushing the
+   target signal towards $0$.\\[4pt]
+   The robust model keeps only the signal that \alert{no admissible mixture can remove}.};
+\end{tikzpicture}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Backup: comparison of approaches}
+\scriptsize
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}P{0.17\textwidth}P{0.20\textwidth}P{0.15\textwidth}P{0.13\textwidth}P{0.25\textwidth}@{}}
+\toprule
+\textbf{Work} & \textbf{Uncertainty set} & \textbf{Objective} & \textbf{Models} & \textbf{Caveat} \\
+\midrule
+Mansour et al.\ '08 & target = mixture of sources (known weights or $X$) & loss & any & needs shared labelling function \\
+Meinshausen \& Bühlmann '15 & convex hull of group coefficients & reward & linear & no target $X$ shift \\
+Magging '16 & same & reward & linear/any & pooled design, not target \\
+GroupDRO '20 & finite groups / their mixtures & loss & NN & dominated by noisy groups \\
+MRO '22 & family of distributions & regret & general & hard for general sets \\
+DRoL '25 & mixtures of $Y|X$, target $X$ fixed & reward & any learner & bounded density ratios, hull assumption \\
+Kim et al.\ '26 & $X$ and $Y|X$ uncertainty & classification reward & NN & \emph{to read} \\
+GART/TransDRO & mixtures with small target error (labels) & excess loss vs.\ baseline & linear & needs labels, linear \\
+GUARD '26 & labels + unlabelled $X$, penalty & uncertainty-weighted DRO & linear update & asymptotic inference only \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Backup: objects behind the slides}
+\small
+\begin{itemize}
+  \item Reward of $f$ under $\mathbf T$: \quad $\mathbf R_{\mathbf T}(f)=\E_{\mathbf T}\!\left[Y^2-(Y-f(X))^2\right]$.
+  \item Uncertainty set: $Y|X$ is a mixture $\sum_l q_l\,\mathbf P^{(l)}_{Y|X}$, $q$ in the simplex
+        (or a prior-restricted convex subset $\mathcal H$), with $X\sim\Q_X$.
+  \item Robust model: $\arg\max_f \min_{\mathbf T}\mathbf R_{\mathbf T}(f)$, which equals
+        $\sum_l q^*_l f^{(l)}$ with $q^*$ minimising $q^\top\Gamma q$ over $\mathcal H$.
+  \item Bias correction: subtract, for each pair $(k,l)$, a held-out, density-ratio-weighted
+        estimate of $\E_{\Q}\big[\widehat f^{(k)}(\widehat f^{(l)}-f^{(l)})\big]$.
+  \item Experiments: $p=5$, nonlinear source functions, target mean-shifted, XGBoost
+        base learner; real data: 5 source and 7 target stations in Beijing (2013--2016).
+\end{itemize}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}[allowframebreaks]{References}
+\scriptsize
+\begin{itemize}
+  \item Z.~Wang, P.~Bühlmann, Z.~Guo. Distributionally robust learning for multi-source unsupervised
+        domain adaptation. \emph{NeurIPS} 2025. arXiv:2309.02211.
+  \item Y.~Mansour, M.~Mohri, A.~Rostamizadeh. Domain adaptation with multiple sources.
+        \emph{NeurIPS} 2008.
+  \item S.~Ben-David, J.~Blitzer, K.~Crammer, A.~Kulesza, F.~Pereira, J.~Wortman Vaughan.
+        A theory of learning from different domains. \emph{Machine Learning}, 2010.
+  \item N.~Meinshausen, P.~Bühlmann. Maximin effects in inhomogeneous large-scale data.
+        \emph{Annals of Statistics}, 2015.
+  \item P.~Bühlmann, N.~Meinshausen. Magging: maximin aggregation for inhomogeneous large-scale data.
+        \emph{Proceedings of the IEEE}, 2016.
+  \item S.~Sagawa, P.~W.~Koh, T.~Hashimoto, P.~Liang. Distributionally robust neural networks for
+        group shifts. \emph{ICLR} 2020.
+  \item A.~Agarwal, T.~Zhang. Minimax regret optimization for robust machine learning under
+        distribution shift. \emph{COLT} 2022.
+  \item Z.~Guo. Statistical inference for maximin effects: identifying stable associations across
+        multiple studies. \emph{JASA}, 2023.
+  \item X.~Xiong, Z.~Guo, T.~Cai. Guided adversarial robust transfer learning with source mixing
+        (TransDRO). \emph{JASA}, 2026. arXiv:2309.06534.
+  \item X.~Xiong, Z.~Guo, T.~Cai. Guided uncertainty-aware robust domain transfer (GUARD). arXiv:2609.35654, 2026.
+  \item S.~Kim, S.~H.~Jo, et al. Distributionally robust classification for multi-source unsupervised
+        domain adaptation. \emph{ICLR} 2026. arXiv:2601.21315.
+\end{itemize}
+\end{frame}
+
+\end{document}

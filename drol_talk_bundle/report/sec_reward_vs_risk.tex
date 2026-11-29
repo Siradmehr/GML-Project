@@ -1,0 +1,145 @@
+% ===========================================================================
+% DRAFT section for the GML26 report (NeurIPS template).
+% Needs: amsmath, amssymb, amsthm with \newtheorem{proposition}, booktabs,
+%        natbib (\citet/\citep), and the entries in refs_reward_vs_risk.bib.
+% Macros used: \E (expectation), \Q (bold Q). Define them if your preamble lacks them:
+%   \providecommand{\E}{\mathbb{E}} \providecommand{\Q}{\mathbf{Q}}
+% The course asks for original writing: rewrite the prose in your own words before
+% submitting. Keep the maths, check every step yourselves, and log the LLM use in the
+% appendix. Only ~30% of the main text may cover existing work, so the proofs and the
+% remarks can move to the appendix.
+% ===========================================================================
+
+\subsection{Risk, regret and reward: where the noise enters}
+\label{sec:reward-vs-risk}
+
+\paragraph{A two-hospital example.}
+Hospital A reports $Y=X+\varepsilon_A$ with $\mathrm{Var}(\varepsilon_A)=0.1$; hospital B reports
+$Y=3X+\varepsilon_B$ with $\mathrm{Var}(\varepsilon_B)=100$; take $\E[X^2]=1$. A new clinic has
+covariates but no outcomes, and its true slope $\mu$ may be any mixture of the two, $\mu\in[1,3]$.
+We must choose one rule $f(x)=\beta x$, and there are three natural yardsticks for ``safe''.
+\begin{itemize}
+\item \emph{Worst-case risk} $\max\{(1-\beta)^2+0.1,\,(3-\beta)^2+100\}$ is decided by the noise:
+  the adversary always picks B, and the solution is $\beta=3$. If the clinic resembles A, this rule does
+  worse than predicting $0$ (its gain over the null predictor is $2\cdot3\cdot1-9=-3$).
+\item \emph{Worst-case regret}, the risk minus the risk of the best rule for the same clinic, equals
+  $(\mu-\beta)^2$. Noise cancels; the solution is the middle of the admissible range, $\beta=2$, with
+  worst-case regret $1$.
+\item \emph{Worst-case reward}, the gain over the null predictor $\mu^2-(\mu-\beta)^2=2\beta\mu-\beta^2$,
+  also contains no noise. Its worst case is $\mu=1$; the solution is $\beta=1$, with gain at least $1$ for
+  every admissible clinic.
+\end{itemize}
+Each rule is optimal for its own yardstick. The difference between regret and reward shows when the
+sources disagree: with slopes $4$ and $0$, regret keeps half of the disputed effect ($\beta=2$) while
+reward drops it ($\beta=0$). The rest of this section shows that this behaviour is general.
+
+\paragraph{Setting.}
+Fix a mixture $\gamma\in\mathcal H\subseteq\Delta^L$ and let $T_\gamma$ be the
+distribution with $X\sim\Q_X$ and $Y\mid X\sim\sum_{l}\gamma_l\mathbf P^{(l)}_{Y|X}$.
+Write $f_\gamma=\sum_l\gamma_l f^{(l)}$ for its regression function,
+$\langle g,h\rangle_{\Q}=\E_{\Q_X}[g(X)h(X)]$, and
+$\sigma_l^2=\E_{\Q_X}\big[\mathrm{Var}_{\mathbf P^{(l)}}(Y\mid X)\big]$ for the noise level of source $l$
+\emph{averaged over the target covariates}. Let
+$\mathcal R_\gamma(f)=\E_{T_\gamma}[(Y-f(X))^2]$ and $\mathcal R^*_\gamma=\inf_h\mathcal R_\gamma(h)$.
+
+\begin{proposition}[Risk, regret and reward under a source mixture]\label{prop:decomp}
+For every measurable $f$ with $\|f\|_{\Q}<\infty$,
+\begin{align}
+\mathcal R_\gamma(f)
+ &=\|f_\gamma-f\|_{\Q}^2
+ +\sum_{l=1}^L\gamma_l\|f^{(l)}-f_\gamma\|_{\Q}^2
+ +\sum_{l=1}^L\gamma_l\sigma_l^2, \label{eq:risk-decomp}\\
+\mathcal R_\gamma(f)-\mathcal R^*_\gamma
+ &=\|f_\gamma-f\|_{\Q}^2, \label{eq:regret}\\
+\mathcal R_\gamma(0)-\mathcal R_\gamma(f)
+ &=\|f_\gamma\|_{\Q}^2-\|f_\gamma-f\|_{\Q}^2=2\langle f,f_\gamma\rangle_{\Q}-\|f\|_{\Q}^2. \label{eq:reward}
+\end{align}
+\end{proposition}
+
+\begin{proof}
+Conditionally on $X$, the law of $Y$ is a mixture, so
+$\E_{T_\gamma}[(Y-f)^2\mid X]=\sum_l\gamma_l\{(f^{(l)}-f)^2+\mathrm{Var}_{\mathbf P^{(l)}}(Y\mid X)\}$.
+The identity $\sum_l\gamma_l(f^{(l)}-f)^2=(f_\gamma-f)^2+\sum_l\gamma_l(f^{(l)}-f_\gamma)^2$
+(a weighted bias--variance split) and integration over $\Q_X$ give \eqref{eq:risk-decomp}.
+The last two terms of \eqref{eq:risk-decomp} do not depend on $f$, and the first vanishes at
+$f=f_\gamma$, which gives \eqref{eq:regret}. Equation~\eqref{eq:reward} follows by applying
+\eqref{eq:risk-decomp} at $f$ and at $0$.
+\end{proof}
+
+The middle term of \eqref{eq:risk-decomp}, the spread of the source means around $f_\gamma$, is easy to
+miss: the risk of a mixture is not ``mismatch plus average noise''. Regret and reward both remove it
+together with the noise, because each is a \emph{difference} of two risks under the same $T_\gamma$. They
+differ only in the benchmark: regret compares with the oracle $f_\gamma$, reward with the null predictor
+$0$. Equivalently, the reward of $f$ is the regret of $0$ minus the regret of $f$.
+
+\begin{proposition}[The three robust solutions for $\mathcal H=\Delta^L$]\label{prop:solutions}
+Let $\mathcal F$ be convex and contain $f^{(1)},\dots,f^{(L)}$. Then
+\begin{align*}
+f^{\mathrm{risk}}&\in\arg\min_{f\in\mathcal F}\max_{l\in[L]}\big\{\|f-f^{(l)}\|_{\Q}^2+\sigma_l^2\big\},\\
+f^{\mathrm{reg}}&\in\arg\min_{f\in\mathcal F}\max_{l\in[L]}\|f-f^{(l)}\|_{\Q}^2,\\
+f^{*}&=\arg\min_{g\in\operatorname{conv}\{f^{(l)}\}}\|g\|_{\Q}^2.
+\end{align*}
+\end{proposition}
+
+\begin{proof}
+By \eqref{eq:risk-decomp} and \eqref{eq:regret}, $\gamma\mapsto\mathcal R_\gamma(f)$ is linear and
+$\gamma\mapsto\|f_\gamma-f\|_{\Q}^2$ is convex, so both maxima over the simplex are attained at a vertex
+$\gamma=e_l$, where the middle term of \eqref{eq:risk-decomp} vanishes. For the reward,
+\eqref{eq:reward} is concave in $f$ and linear in $\gamma$; Sion's minimax theorem (the simplex is compact
+and convex) lets us swap $\max_f$ and $\min_\gamma$. For fixed $\gamma$ the inner maximum is attained at
+$f=f_\gamma$ with value $\|f_\gamma\|_{\Q}^2$, which gives the minimum-norm characterisation; this is
+Theorem~2.1 of \citet{wang2025drol}.
+\end{proof}
+
+In words: $f^{\mathrm{risk}}$ is a Chebyshev centre shifted by the noise levels, $f^{\mathrm{reg}}$ is the
+centre of the smallest ball containing the source models, and $f^*$ is the point of their hull nearest
+$0$. So the risk solution follows the noisiest sources \citep[Cor.~2.1]{wang2025drol}; the regret solution
+sits in the middle of the source models \citep[Prop.~2.2]{wang2025drol}; the reward solution is the
+$L^2(\Q_X)$ projection of the null predictor onto the hull. For a general convex $\mathcal H$ the regret
+problem maximises a convex function over $\mathcal H$ and is NP-hard \citep{wang2025drol}, while the reward
+problem stays a convex quadratic program.
+
+\paragraph{Sign-heterogeneous components.}
+Take additive source models that share the first component, $f^{(l)}=(f_1,\,c_l)$ in an orthogonal
+basis, with $\min_l c_l<0<\max_l c_l$. The minimum-norm point is $(f_1,0)$: the heterogeneous component
+is removed. The regret solution is $(f_1,\tfrac12(\min_l c_l+\max_l c_l))$, which is non-zero unless the
+range is symmetric. With $c=(1.4,0.8,-0.4,-1.0,-1.5)$ it equals $(f_1,-0.05)$.
+
+\paragraph{Consequence for few target labels.}
+Without target labels, the reward benchmark is the conservative choice: it never reports an effect that
+some admissible mixture removes. Once a few labels shrink $\mathcal H$ to a confidence set around the
+target mixture, the pull towards $0$ becomes a bias, and the regret solution (the centre of the set)
+is the natural alternative: if the set contains the target, its error is at most the squared radius of
+the set. In our simulations (Section~\ref{sec:experiments}) the regret version beats both DRoL and the
+unconstrained plug-in estimator once $m\gtrsim 20$, while the reward version is safer for $m\le 10$.
+
+\paragraph{Beyond squared loss.}
+Noise cancels whenever the loss becomes affine in $Y$ after removing a $Y$-only term. Every Bregman loss
+$\ell_\phi(y,f)=\phi(y)-\phi(f)-\phi'(f)(y-f)$ has this property, since
+$\ell_\phi(y,f)-\phi(y)=-\phi(f)-\phi'(f)(y-f)$; this covers squared loss, binary log-loss and the
+Poisson deviance. \citet{kim2026classification} extend DRoL to classification. The ``nearest to $0$''
+geometry, however, is specific to squared loss. For losses that see more than the conditional mean, such
+as the quantile loss, regret restores noise invariance by construction, at the computational cost above.
+
+\paragraph{Relation to other robust objectives.}
+Plain worst-case risk is the objective of GroupDRO \citep{sagawa2020groupdro}. TransDRO/GART
+\citep{xiong2026gart} measures excess squared error relative to a baseline model $\beta_{\mathrm{init}}$;
+with $\beta_{\mathrm{init}}=0$ it recovers the maximin effect, i.e.\ the reward above
+\citep{meinshausen2015maximin}.
+
+\begin{table}[t]
+\centering\small
+\caption{Three robust objectives over source mixtures (squared loss).}
+\label{tab:risk-reward}
+\begin{tabular}{@{}llll@{}}
+\toprule
+ & worst-case risk & worst-case regret & worst-case reward \\
+\midrule
+benchmark & none & best rule $f_\gamma$ & null rule $0$ \\
+effect of noise $\sigma_l^2$ & favours noisy sources & none & none \\
+solution, $\mathcal H=\Delta^L$ & noise-shifted centre & Chebyshev centre & nearest to $0$ \\
+sign-flipping component & mid-range (equal noise) & mid-range & zero \\
+general convex $\mathcal H$ & convex & NP-hard & convex QP \\
+\bottomrule
+\end{tabular}
+\end{table}
