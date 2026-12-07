@@ -815,23 +815,42 @@ has guaranteed coverage at fixed $m$ (Bahadur--Savage).\\[3pt]
 
 % ----------------------------------------------------------------------------
 \begin{frame}{In practice: fitted source models and an estimated $\Gamma$}
-\small
-Two things break: the target is no longer an exact mixture of the \emph{fitted} models (error $\delta_n$, the
-paper's Assumption 2), and $\widehat\Gamma\neq\Gamma$ (error $\varepsilon_N\sim1/\sqrt N$). Both are absorbed by
-widening the box:
-\[
-\widehat{\mathcal H}_m=\big\{q\in\Delta^L:\ |(\widehat\Gamma q)_l-\widehat b_l|\le w_l+\varepsilon_N+\delta_n\widehat B\big\},
-\qquad \widehat B=\big(\max_l\widehat\Gamma_{ll}+\varepsilon_N\big)^{1/2}.
-\]
-\textbf{Theorem (fully empirical estimator).} With probability at least $1-\alpha-\delta-\tau_n$:
-\begin{itemize}\footnotesize
-  \item the truth is in the set (no fallback);
-  \item reward rule: $\mathcal R_\Q(g_{\widetilde q})\ge\widetilde q^{\,\top}\widehat\Gamma\widetilde q-3\varepsilon_N-2\delta_n\big(\widetilde q^{\,\top}\widehat\Gamma\widetilde q+\varepsilon_N\big)^{1/2}$;
-  \item regret rule: $\|g_{\widetilde p}-f_\Q\|\le\sqrt{\widetilde r^{\,2}+4\varepsilon_N}+\delta_n$.
-\end{itemize}
+\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt}
+\begin{columns}[T]
+\column{0.49\textwidth}
 \footnotesize
-Guarantees are for the \emph{true} target. Only the $L^2$ model error enters the margin, and no density ratios are
-needed: the target labels replace the paper's bias correction.
+\textbf{The paper (DRoL): wants $\Gamma$ of the \emph{true} $f^{(l)}$, has fitted $\widehat f^{(l)}$}
+\begin{itemize}
+  \item plug-in on $N$ unlabelled target points:
+        $\widetilde\Gamma_{kl}=\frac1N\sum_j \widehat f^{(k)}(X_j)\widehat f^{(l)}(X_j)$,\\
+        biased because $\widehat f^{(l)}\neq f^{(l)}$
+  \item \textbf{bias correction}: $\widehat\Gamma_{kl}=\widetilde\Gamma_{kl}-\widehat D_{kl}-\widehat D_{lk}$, with
+        \[\widehat D_{kl}=\tfrac1{n_l}\textstyle\sum_i \widehat\omega^{(l)}(X_i)\,\widehat f^{(k)}(X_i)\big(\widehat f^{(l)}(X_i)-Y_i\big)\]
+        residuals on source $l$'s data, reweighted by the density ratio $\omega^{(l)}=d\Q_X/d\mathbf P^{(l)}_X$,
+        assumed bounded (Assumption 3) and estimated
+\end{itemize}
+
+\column{0.48\textwidth}
+\footnotesize
+\textbf{Ours: use the fitted models as the sources, $g_l=\widehat f^{(l)}$}
+\begin{itemize}
+  \item $\widehat\Gamma$ = plain average of $g_kg_l$ on the $N$ unlabelled points: unbiased for the Gram matrix of the
+        \emph{fitted} models, no correction
+  \item $\widehat b_l=\frac1m\sum_iY_i\,g_l(X_i)$ uses \emph{target} labels: unbiased, no density ratios
+  \item the price: the target is not exactly a mixture of the fitted models, and $\widehat\Gamma\ne\Gamma$;
+        both are absorbed by \textbf{widening each window}: $w_l\to w_l+\varepsilon_N+\delta_n\widehat B$
+\end{itemize}
+\vspace{0.2em}
+{\scriptsize $\delta_n$: error of the fitted models (Assumption 2), failing with probability $\tau_n$;
+$\varepsilon_N\asymp 1/\sqrt N$: error of $\widehat\Gamma$, failing with probability $\delta$; $\widehat B$: bound on $\|g_l\|$ from $\widehat\Gamma$.}
+\end{columns}
+
+\vspace{0.2em}
+\begin{tikzpicture}
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=4pt,text width=0.95\textwidth,font=\footnotesize]
+  {\textbf{Theorem (fully empirical).} With probability $\ge1-\alpha-\delta-\tau_n$, the true weights stay in the widened set and
+   both certificates hold for the \emph{true} target, loosened by terms of size $\varepsilon_N$ and $\delta_n$.};
+\end{tikzpicture}
 \end{frame}
 
 % ----------------------------------------------------------------------------
