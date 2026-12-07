@@ -775,73 +775,42 @@ corners, then solves one small convex program.}
 
 % ----------------------------------------------------------------------------
 \begin{frame}{What we prove (exact source functions)}
-\small
 \begin{columns}[T]
-\column{0.49\textwidth}
-\textbf{Certificates} (on $E$, probability $\ge1-\alpha$)
-\begin{itemize}\footnotesize
-  \item reward rule: $\mathcal R_\Q(g_{\widehat q})\ \ge\ \widehat q^{\,\top}\Gamma\widehat q$
-  \item regret rule: $\|g_{\widehat p}-f_\Q\|^2\ \le\ \widehat r^{\,2}$ (squared radius of $\mathcal H_m$)
-  \item both numbers are computed from data
-\end{itemize}
-\textbf{Rates} for both rules
-\[
-\|\widehat f-f_\Q\|^2\le\min\Big\{4\bar w,\ \tfrac{4L\bar w^2}{\lambda}\Big\},\quad
-\bar w\asymp\sqrt{\tfrac{\log(L/\alpha)}{m}}
-\]
-{\footnotesize the second term if $\lambda_{\min}(\Gamma)\ge\lambda$; the first needs nothing on $\Gamma$.}
-
-\column{0.49\textwidth}
-\textbf{Assumptions}
-\begin{itemize}\footnotesize
-  \item the paper's own model, noise bound and scale $M$
-  \item \alert{not needed}: $\lambda_{\min}(\Gamma)>0$, bounded density ratios, boundedness of $Y$
-  \item added: $m$ labelled target points; for level 2 only, known bounds on $M,\sigma_\varepsilon$
-\end{itemize}
-\textbf{Why known bounds for level 2?}\\
-{\footnotesize With only ``finite variance'', no interval for a mean has guaranteed coverage at a fixed $m$
-(Bahadur--Savage). With constants only finite, as in the paper, level 1 still gives consistency, rates and
-asymptotic coverage.}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{Comparison with DRoL: what is guaranteed, and what is not}
-\begin{columns}[T]
-\column{0.50\textwidth}
-\small
-On $E$, with DRoL's weights $q^{\mathrm D}$:
-\begin{enumerate}\footnotesize
-  \item \textbf{never certifies less:} $\widehat q^{\,\top}\Gamma\widehat q\ge q^{\mathrm D\top}\Gamma q^{\mathrm D}$
-  \item \textbf{worst possible error never larger:}
-        $\|g_{\widehat q}-f_\Q\|^2\le\|f_\Q\|^2-\widehat q^{\,\top}\Gamma\widehat q$
-  \item \textbf{actually better} when all DRoL weights are positive (then DRoL earns the same reward on every target)
-  \item \alert{can be worse} when a DRoL weight is $0$ (counterexample, right)
-\end{enumerate}
-
-\column{0.47\textwidth}
+\column{0.64\textwidth}
 \footnotesize
-\textbf{Counterexample} ($L=3$, truth $q^\circ=(0,0.2,0.8)$, box covers $b$):\\[3pt]
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lccc@{}}
-\toprule
-& weights & guaranteed & actual \\
-\midrule
-DRoL & $(0.36,0.64,0)$ & $16.48$ & $\mathbf{22.96}$ \\
-reward rule & $(0.92,0,0.08)$ & $\mathbf{18.45}$ & $20.24$ \\
-\bottomrule
-\end{tabular}
+With probability at least $1-\alpha$ (the windows contain $b$):
 
 \vspace{0.4em}
-DRoL's point lies on an edge that happens to be near the truth; the plausible set excludes that edge.
-\end{columns}
-
-\vspace{0.6em}
 \begin{tikzpicture}
-  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=5pt,text width=0.93\textwidth,font=\footnotesize]
-  {\textbf{Claim for the talk:} we never guarantee less than DRoL and our worst error is never larger; when DRoL's
-   weights are all positive we beat it on every plausible target, but not always otherwise.};
+  \node[draw=todoorange,thick,rounded corners,fill=todoorange!7,text width=0.95\linewidth,inner sep=5pt] (r)
+  {\textbf{1. Certified reward} (reward rule)\\[2pt]
+   $\mathcal R_\Q(g_{\widehat q})\ \ge\ \widehat q^{\,\top}\Gamma\widehat q$\\[1pt]
+   {\scriptsize a number computed from data, and never below DRoL's guarantee}};
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,text width=0.95\linewidth,inner sep=5pt,below=2.5mm of r] (g)
+  {\textbf{2. Certified error} (regret rule)\\[2pt]
+   $\|g_{\widehat p}-f_\Q\|^2\ \le\ \widehat r^{\,2}$\\[1pt]
+   {\scriptsize $\widehat r$ is the radius of $\mathcal H_m$: how far we can be from the truth}};
+  \node[draw=gray,thick,rounded corners,fill=softgray,text width=0.95\linewidth,inner sep=5pt,below=2.5mm of g] (t)
+  {\textbf{3. Error goes to zero} (both rules)\\[2pt]
+   $\|\widehat f-f_\Q\|^2\le\min\Big\{4\bar w,\ \dfrac{4L\bar w^2}{\lambda}\Big\}$,\quad $\bar w\asymp\sqrt{\log(L/\alpha)/m}$\\[2pt]
+   {\scriptsize i.e.\ order $1/\sqrt m$ always, and $1/m$ when the sources are distinguishable
+   ($\lambda$: smallest positive eigenvalue of $\Gamma$). No method can beat order $1/m$.}};
 \end{tikzpicture}
+
+\column{0.33\textwidth}
+\footnotesize
+\textbf{Assumptions}
+\begin{itemize}
+  \item the paper's own model and constants
+  \item \alert{dropped}: invertible $\Gamma$, bounded density ratios, bounded $Y$
+  \item \textbf{added}: $m$ labelled target points
+\end{itemize}
+
+\vspace{0.3em}
+\textbf{Level 2} (valid at every $m$) also needs a known variance bound: with only ``finite variance'', no interval for a mean
+has guaranteed coverage at fixed $m$ (Bahadur--Savage).\\[3pt]
+\textbf{Level 1} needs nothing extra and holds as $m\to\infty$, like the paper.
+\end{columns}
 \end{frame}
 
 % ----------------------------------------------------------------------------
@@ -1014,6 +983,45 @@ label set $[1,1.8]$, equal noise & \textbf{1.0} & \textbf{1.4} & 1.0 \\
    Reward is safest with very few labels; regret is least biased once the set is small.};
 \end{tikzpicture}
 \end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Backup: comparison with DRoL, what is guaranteed and what is not}
+\begin{columns}[T]
+\column{0.50\textwidth}
+\small
+On $E$, with DRoL's weights $q^{\mathrm D}$:
+\begin{enumerate}\footnotesize
+  \item \textbf{never certifies less:} $\widehat q^{\,\top}\Gamma\widehat q\ge q^{\mathrm D\top}\Gamma q^{\mathrm D}$
+  \item \textbf{worst possible error never larger:}
+        $\|g_{\widehat q}-f_\Q\|^2\le\|f_\Q\|^2-\widehat q^{\,\top}\Gamma\widehat q$
+  \item \textbf{actually better} when all DRoL weights are positive (then DRoL earns the same reward on every target)
+  \item \alert{can be worse} when a DRoL weight is $0$ (counterexample, right)
+\end{enumerate}
+
+\column{0.47\textwidth}
+\footnotesize
+\textbf{Counterexample} ($L=3$, truth $q^\circ=(0,0.2,0.8)$, box covers $b$):\\[3pt]
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& weights & guaranteed & actual \\
+\midrule
+DRoL & $(0.36,0.64,0)$ & $16.48$ & $\mathbf{22.96}$ \\
+reward rule & $(0.92,0,0.08)$ & $\mathbf{18.45}$ & $20.24$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.4em}
+DRoL's point lies on an edge that happens to be near the truth; the plausible set excludes that edge.
+\end{columns}
+
+\vspace{0.6em}
+\begin{tikzpicture}
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=5pt,text width=0.93\textwidth,font=\footnotesize]
+  {\textbf{Claim for the talk:} we never guarantee less than DRoL and our worst error is never larger; when DRoL's
+   weights are all positive we beat it on every plausible target, but not always otherwise.};
+\end{tikzpicture}
 \end{frame}
 
 % ----------------------------------------------------------------------------
