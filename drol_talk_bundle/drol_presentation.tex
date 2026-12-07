@@ -101,542 +101,134 @@ How do we predict well on a \alert{new population} when we only have labels from
 \end{frame}
 
 % ============================================================================
+% ============================================================================
+% Cindy's part: her slides, included page by page from cindy_slides.pdf.
+% Her own footer is trimmed off so the deck's footer (and page numbers) stays consistent.
+% ============================================================================
+\newcommand{\cindypage}[1]{\includegraphics[page=#1,trim=0 98.25 0 83.25,clip,width=\paperwidth]{cindy_slides.pdf}}
+
 \section{Problem: robust learning from many sources}
-% ============================================================================
 
-\begin{frame}{Motivation: labels live in the wrong place}
-\begin{columns}[c]
-\column{0.52\textwidth}
-\centering
-\begin{tikzpicture}[scale=0.95,
-   src/.style={circle,fill=srcgreen,text=white,minimum size=7mm,font=\scriptsize\bfseries},
-   tgt/.style={circle,draw=tgtred,very thick,fill=white,text=tgtred,minimum size=7mm,font=\scriptsize\bfseries}]
-  \draw[rounded corners=12pt,fill=softgray,draw=gray!40] (-0.4,-0.3) rectangle (6.2,4.4);
-  \node[src] at (1.0,3.4) {S1}; \node[src] at (2.6,2.2) {S2};
-  \node[src] at (4.6,3.6) {S3}; \node[src] at (1.5,1.0) {S4};
-  \node[src] at (4.9,1.4) {S5};
-  \node[tgt] at (3.3,3.7) {T1}; \node[tgt] at (0.4,2.2) {T2};
-  \node[tgt] at (3.6,0.5) {T3}; \node[tgt] at (5.7,2.6) {T4};
-  \node[font=\scriptsize,gray] at (2.9,-0.05) {Beijing air-quality stations (schematic)};
+\begin{frame}% Cindy, slide 1
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{1}}\only<2>{\cindypage{2}}\only<3>{\cindypage{3}}\only<4>{\cindypage{4}}};
 \end{tikzpicture}
-
-\vspace{2pt}
-{\scriptsize
-\tikz\node[circle,fill=srcgreen,minimum size=2.5mm,inner sep=0]{}; labelled source (PM2.5 measured)\quad
-\tikz\node[circle,draw=tgtred,thick,minimum size=2.5mm,inner sep=0]{}; target (only weather covariates)}
-
-\column{0.45\textwidth}
-\begin{itemize}
-  \item Hospitals, sensor sites, countries: each source has its own $X$-distribution
-        \emph{and} its own $X\!\to\!Y$ relation.
-  \item The target has covariates but \alert{no labels}.
-  \item Pooled ERM fits the ``average'' source and can fail badly on the target.
-  \item Privacy: often only \emph{fitted models} may leave a site.
-\end{itemize}
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{The setting: multi-source unsupervised domain adaptation}
-\centering
-\begin{tikzpicture}[node distance=3mm,
-   box/.style={draw,rounded corners,minimum height=9mm,minimum width=26mm,align=center,font=\small},
-   >={Stealth[length=2.5mm]}]
-  \node[box,fill=srcgreen!15,draw=srcgreen] (s1) {Source 1\\$(X,Y)\sim\mathbf P^{(1)}$};
-  \node[box,fill=srcgreen!15,draw=srcgreen,below=of s1] (s2) {Source 2\\$(X,Y)\sim\mathbf P^{(2)}$};
-  \node[below=1mm of s2] (dots) {$\vdots$};
-  \node[box,fill=srcgreen!15,draw=srcgreen,below=1mm of dots] (sL) {Source $L$\\$(X,Y)\sim\mathbf P^{(L)}$};
-  \node[box,fill=tgtred!10,draw=tgtred,right=45mm of s2,minimum width=34mm] (t)
-        {Target\\only $X\sim\Q_X$\\[1pt]{\scriptsize $\Q_{Y|X}$ unknown}};
-  \draw[->,thick,gray] (s1.east) -- node[above,sloped,font=\scriptsize]{?} (t.west);
-  \draw[->,thick,gray] (s2.east) -- (t.west);
-  \draw[->,thick,gray] (sL.east) -- (t.west);
+\begin{frame}% Cindy, slide 2
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{5}}\only<2>{\cindypage{6}}\only<3>{\cindypage{7}}\only<4>{\cindypage{8}}\only<5>{\cindypage{9}}\only<6>{\cindypage{10}}\only<7>{\cindypage{11}}\only<8>{\cindypage{12}}};
 \end{tikzpicture}
-
-\vspace{0.6em}
-\begin{columns}[T]
-\column{0.46\textwidth}
-\textbf{Two kinds of shift allowed}
-\begin{itemize}\small
-  \item covariate shift: $\mathbf P_X^{(l)}\neq \Q_X$
-  \item posterior drift: $\mathbf P_{Y|X}^{(l)}\neq \Q_{Y|X}$
-\end{itemize}
-\column{0.46\textwidth}
-\textbf{Consequence}\\[2pt]
-\small $\Q_{Y|X}$ is \alert{not identifiable}: no method can be optimal for the true target,
-so we ask for \emph{worst-case} guarantees instead.
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{A short history of the Problem}
-\centering
-\begin{tikzpicture}[x=1cm,y=1cm,
-   ev/.style={align=center,font=\scriptsize,text width=2.5cm},
-   dot/.style={circle,fill=ethblue,minimum size=2.2mm,inner sep=0}]
-  \draw[very thick,gray!60,-{Stealth}] (0,0) -- (14.0,0);
-  \foreach \x/\yr in {0.9/2008,3.0/2015,5.1/2016,7.2/2020,9.3/2022,11.4/2025,13.3/2026}
-     {\node[dot] at (\x,0){}; \node[font=\scriptsize\bfseries,below=2pt] at (\x,-0.05){\yr};}
-  \node[ev,above] at (0.9,0.35) {\textbf{Mansour et al.}\\mixture-of-sources DA bounds\\(labels via weighting)};
-  \node[ev,below] at (3.0,-0.55) {\textbf{Meinshausen \& Bühlmann}\\\emph{maximin effects}:\\worst-case explained variance, linear};
-  \node[ev,above] at (5.1,0.35) {\textbf{Bühlmann \& Meinshausen}\\\emph{magging}: maximin =\\convex-hull point nearest 0};
-  \node[ev,below] at (7.2,-0.55) {\textbf{Sagawa et al.}\\GroupDRO:\\worst-group \emph{loss}};
-  \node[ev,above] at (9.3,0.35) {\textbf{Agarwal \& Zhang}\\minimax \emph{regret}\\(MRO); \textbf{Guo} '23 inference};
-  \node[ev,below,text=tgtred] at (11.4,-0.55) {\textbf{Wang, Bühlmann, Guo}\\\textbf{DRoL}: reward-DRO with\\unlabelled target, any ML};
-  \node[ev,above] at (13.1,0.35) {\textbf{Kim et al.}\\extension to\\classification};
+\begin{frame}% Cindy, slide 3
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{13}}\only<2>{\cindypage{14}}\only<3>{\cindypage{15}}\only<4>{\cindypage{16}}};
 \end{tikzpicture}
-
-\vspace{0.4em}
-\small Three design choices separate these works:
-\textbf{(i)} what is \emph{uncertain} (groups, mixtures, $X$-shift?),
-\textbf{(ii)} what is \emph{optimised} (loss, regret, reward),
-\textbf{(iii)} which \emph{model class} (linear vs.\ black-box).
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{A story: two hospitals and a clinic without labels}
-\begin{columns}[c]
-\column{0.50\textwidth}
-\centering
-\begin{tikzpicture}[x=1.7cm,y=0.48cm]
-  \fill[tgtred!12] (-1.1,-3.3-2.4) -- (1.1,3.3-2.4) -- (1.1,3.3+2.4) -- (-1.1,-3.3+2.4) -- cycle;
-  \fill[srcgreen!30] (-1.1,-1.1-0.35) -- (1.1,1.1-0.35) -- (1.1,1.1+0.35) -- (-1.1,-1.1+0.35) -- cycle;
-  \draw[->,gray] (-1.25,0) -- (1.3,0) node[right,font=\scriptsize]{$x$};
-  \draw[->,gray] (0,-5.2) -- (0,5.3) node[above,font=\scriptsize]{$y$};
-  \draw[very thick,tgtred] (-1.1,-3.3) -- (1.1,3.3) node[right,font=\scriptsize,align=left]{B: $y=3x$\\very noisy};
-  \draw[very thick,srcgreen!70!black] (-1.1,-1.1) -- (1.1,1.1) node[right,font=\scriptsize,align=left]{A: $y=x$\\clean};
+\begin{frame}% Cindy, slide 4
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{17}}\only<2>{\cindypage{18}}};
 \end{tikzpicture}
+\end{frame}
 
-{\tiny bands show noise (not to scale): var.\ $0.1$ vs.\ $100$}
-
-\column{0.47\textwidth}
-\begin{itemize}\small
-  \item \textbf{Hospital A}: small, clean signal, slope $1$.
-  \item \textbf{Hospital B}: strong signal, slope $3$, but very noisy measurements.
-  \item \textbf{A new clinic} has patients ($x$) but no outcomes yet. Its truth could be anything
-        \emph{between} A and B: slope $\mu\in[1,3]$.
-  \item We must ship one rule $f(x)=\beta x$ now.
-\end{itemize}
-
-\vspace{0.4em}
-\begin{tikzpicture}
-  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=6pt,text width=0.9\textwidth,align=center,font=\small]
-  {Which slope $\beta$ is \textbf{safe} for the clinic?};
+\begin{frame}% Cindy, slide 5
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{19}}\only<2>{\cindypage{20}}};
 \end{tikzpicture}
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Three yardsticks for ``safe''}
-\centering
-\begin{tikzpicture}[x=2.4cm]
-  \fill[ethblue!15] (1,-0.12) rectangle (3,0.12);
-  \draw[->,gray,thick] (-0.3,0) -- (3.6,0) node[right,font=\scriptsize]{slope $\beta$};
-  \foreach \v in {0,1,2,3} \draw[gray] (\v,-0.08) -- (\v,0.08) node[above=1pt,font=\tiny]{\v};
-  \node[font=\tiny,ethblue] at (2,-0.32) {possible truths $\mu$};
-  \node[font=\tiny,gray] at (0,-0.32) {say nothing};
-  \fill[tgtred] (3,0) circle (3pt);  \node[tgtred,font=\scriptsize\bfseries] at (3,0.8) {error};
-  \fill[srcgreen!70!black] (2,0) circle (3pt); \node[srcgreen!70!black,font=\scriptsize\bfseries] at (2,0.8) {regret};
-  \fill[ethblue] (1,0) circle (3pt); \node[ethblue,font=\scriptsize\bfseries] at (1,0.8) {gain (DRoL)};
+\begin{frame}% Cindy, slide 6
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{21}}\only<2>{\cindypage{22}}\only<3>{\cindypage{23}}\only<4>{\cindypage{24}}};
 \end{tikzpicture}
-
-\vspace{0.2em}
-\begin{columns}[T]
-\column{0.40\textwidth}
-\footnotesize
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}cccc@{}}
-\toprule
-$\beta$ & worst error & worst regret & worst gain \\
-\midrule
-3 & \textbf{100} & 4 & $-3$ \\
-2 & 101 & \textbf{1} & 0 \\
-1 & 104 & 4 & \textbf{1} \\
-\bottomrule
-\end{tabular}
-
-\vspace{0.3em}
-{\scriptsize Each rule wins on its own yardstick (bold).}
-
-\column{0.56\textwidth}
-\small
-\textcolor{tgtred}{\textbf{Error}} $=$ miss$^2$ $+$ noise. The adversary's weapon is noise: it always
-sends hospital B, so $\beta=3$.\\[3pt]
-\textcolor{srcgreen!70!black}{\textbf{Regret}} $=$ error $-$ error of the \emph{best rule for that clinic}.
-Noise cancels; minimise the largest miss: middle of the range, $\beta=2$.\\[3pt]
-\textcolor{ethblue}{\textbf{Gain}} $=$ error of ``0'' $-$ error. Noise cancels; the adversary can only
-shrink the true slope: $\beta=1$, the part \emph{every} hospital agrees on.
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Plot twist: the hospitals disagree}
-\begin{columns}[c]
-\column{0.50\textwidth}
-\centering
-\begin{tikzpicture}[x=1.5cm]
-  \fill[ethblue!15] (-2,-0.12) rectangle (2,0.12);
-  \draw[->,gray,thick] (-2.6,0) -- (2.7,0) node[right,font=\scriptsize]{$\beta$};
-  \foreach \v in {-2,-1,0,1,2} \draw[gray] (\v,-0.08) -- (\v,0.08) node[above=1pt,font=\tiny]{\v};
-  \node[font=\scriptsize,srcgreen!70!black] at (2,-0.45) {A: $2x$};
-  \node[font=\scriptsize,tgtred] at (-2,-0.45) {B: $-2x$};
-  \fill[ethblue] (0,0) circle (3pt); \node[ethblue,font=\scriptsize\bfseries] at (0,0.6) {DRoL: $\beta=0$};
+\begin{frame}% Cindy, slide 7
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{25}}\only<2>{\cindypage{26}}};
 \end{tikzpicture}
+\end{frame}
 
-\vspace{0.8em}
-\begin{itemize}\small
-  \item Possible truths now include $\mu=0$.
-  \item Any $\beta\neq0$ can be punished by the hospital with the opposite sign.
-  \item DRoL says nothing: \alert{it removes effects the sources disagree on}.
-  \item Regret picks the middle of the range. Here that is also $0$, but with slopes $4$ and $0$
-        regret keeps half ($\beta=2$) while DRoL drops it ($\beta=0$).
-\end{itemize}
-
-\column{0.46\textwidth}
-\begin{tikzpicture}
-  \node[draw=todoorange,thick,rounded corners,fill=todoorange!8,inner sep=7pt,text width=0.92\textwidth,font=\small]
-  {\textbf{Good}: no spurious, sign-flipping effects.\\[4pt]
-   \textbf{Bad}: if the clinic is really $90\%$ like A (true slope $1.6$), DRoL still says $0$,
-   and no amount of \emph{unlabelled} patients can change that.\\[4pt]
-   \textbf{$\Rightarrow$ our question}: a few labelled patients from the clinic should tell us
-   where $\mu$ lies.};
+\begin{frame}% Cindy, slide 8
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{27}}\only<2>{\cindypage{28}}\only<3>{\cindypage{29}}};
 \end{tikzpicture}
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Why squared loss makes the story work}
-\begin{columns}[c]
-\column{0.50\textwidth}
-\centering
-\begin{tikzpicture}[x=0.72cm,y=0.75cm]
-  \node[font=\scriptsize,anchor=east] at (-0.2,2.4) {error of ``0''};
-  \fill[gray!35] (0,2.0) rectangle (3,2.8); \node[font=\scriptsize] at (1.5,2.4) {noise};
-  \fill[ethblue!40] (3,2.0) rectangle (7,2.8); \node[font=\scriptsize] at (5,2.4) {$\mu^2$};
-  \node[font=\scriptsize,anchor=east] at (-0.2,1.2) {error of $\beta$};
-  \fill[gray!35] (0,0.8) rectangle (3,1.6); \node[font=\scriptsize] at (1.5,1.2) {noise};
-  \fill[tgtred!35] (3,0.8) rectangle (4.3,1.6); \node[font=\tiny] at (3.65,1.2) {$(\mu{-}\beta)^2$};
-  \node[font=\scriptsize,anchor=east] at (-0.2,0) {error of best rule};
-  \fill[gray!35] (0,-0.4) rectangle (3,0.4); \node[font=\scriptsize] at (1.5,0) {noise};
-  \draw[dashed,gray] (3,-0.6) -- (3,3.0);
-  \draw[decorate,decoration={brace,amplitude=4pt}] (4.3,2.95) -- (7,2.95)
-       node[midway,above=5pt,font=\scriptsize,ethblue]{gain};
-  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (3,0.65) -- (4.3,0.65)
-       node[midway,below=5pt,font=\scriptsize,srcgreen!70!black]{regret};
+\begin{frame}% Cindy, slide 10
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{30}}\only<2>{\cindypage{31}}\only<3>{\cindypage{32}}\only<4>{\cindypage{33}}\only<5>{\cindypage{34}}};
 \end{tikzpicture}
-
-\vspace{0.3em}
-{\scriptsize Gain compares with ``0'', regret with the best rule; the noise block cancels in both.}
-
-\column{0.47\textwidth}
-\begin{enumerate}\small
-  \item \textbf{Pythagoras.} With squared loss, error $=$ noise $+$ distance to the true mean.
-        Gain and regret both subtract two errors with the same noise, so noise disappears exactly.
-  \item \textbf{Quadratic gain.} Against any fixed mixture, the best rule is that mixture's mean.
-        The game becomes: \emph{find the point of the sources' hull closest to $0$}, a QP over $L$ weights.
-\end{enumerate}
-\vspace{0.3em}
-{\scriptsize Noise cancellation also holds for log-loss and other Bregman losses; the ``closest to $0$''
-geometry is specific to squared loss.}
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Risk vs.\ regret: the same distance plus one extra term}
-\small
-\[
-\underbrace{\E_q\big[(Y-f(X))^2\big]}_{\text{risk}}
-=\underbrace{\|f-f_q\|_{\Q}^2}_{\text{regret}}
-+\underbrace{\textstyle\sum_l q_l\|f^{(l)}-f_q\|_{\Q}^2+\sum_l q_l\sigma_l^2}_{\text{Bayes risk }B(q)\text{: spread $+$ noise}}
-\]
-\vspace{-0.4em}
-\begin{columns}[T]
-\column{0.30\textwidth}
-\textbf{Similar}
-\begin{itemize}\footnotesize
-  \item Your rule enters only through the distance $\|f-f_q\|^2$.
-  \item Both are convex in $f$.
-  \item Full simplex $+$ equal noise: both adversaries pick a single source, so the solutions coincide.
-\end{itemize}
-\column{0.66\textwidth}
-\textbf{Different}\\[2pt]
-\scriptsize
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}P{0.22\linewidth}P{0.37\linewidth}P{0.37\linewidth}@{}}
-\toprule
-& \textcolor{tgtred}{\textbf{risk}} & \textcolor{srcgreen!70!black}{\textbf{regret}} \\
-\midrule
-adversary chases & \emph{hard} targets: noisy sources, mixtures of disagreeing sources & targets far from your $f$ \\
-solution & mean of the mixture with the largest Bayes risk (saddle point) & centre of the smallest ball around all $f_q$ \\
-computation & convex QP for any convex $\mathcal H$ & NP-hard in general; easy for few vertices or a ball \\
-needs & $\sigma_l^2$ on \emph{target} $X$ (density ratios) & only source fits and $\Gamma$ \\
-\bottomrule
-\end{tabular}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{DRoL in one picture}
-\begin{columns}[c]
-\column{0.50\textwidth}
-\centering
-\begin{tikzpicture}[scale=1.25,>={Stealth[length=2.2mm]}]
-  \coordinate (O)  at (0,0);
-  \coordinate (f1) at (0.5,2.2);
-  \coordinate (f2) at (3.2,2.8);
-  \coordinate (f3) at (2.8,0.6);
-  \coordinate (fs) at (1.194,1.717);
-  \fill[ethblue!12,draw=ethblue,thick] (f1)--(f2)--(f3)--cycle;
-  \foreach \p/\n/\pos in {f1/{$f^{(1)}$}/above left,f2/{$f^{(2)}$}/above right,f3/{$f^{(3)}$}/below right}
-     {\fill[srcgreen] (\p) circle (1.6pt); \node[\pos,font=\small] at (\p){\n};}
-  \fill (O) circle (1.4pt) node[below left,font=\small]{$0$};
-  \draw[dashed,gray] (O)--(fs);
-  \fill[tgtred] (fs) circle (2pt);
-  \node[tgtred,font=\small,align=center] at (1.75,1.25) {$f^*$};
-  \draw[gray!70,->] (2.0,3.3) node[above,font=\scriptsize,black]{all mixtures of source models} -- (1.9,2.4);
+\begin{frame}% Cindy, slide 11
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{35}}\only<2>{\cindypage{36}}\only<3>{\cindypage{37}}\only<4>{\cindypage{38}}};
 \end{tikzpicture}
-
-{\scriptsize geometry in $L^2(\Q_X)$, i.e.\ distances measured on \emph{target} covariates}
-
-\column{0.47\textwidth}
-\begin{itemize}
-  \item Adversary picks the target's $Y|X$ as any \textbf{mixture of source conditionals};
-        $X$ stays the target's.
-  \item Best response: the hull point \alert{closest to the origin}, i.e.\ a weighted
-        average $\sum_l q_l^* f^{(l)}$ of per-site models.
-  \item Weights solve a small QP on the Gram matrix $\Gamma_{kl}=\E_{\Q}[f^{(k)}f^{(l)}]$;
-        they are interpretable and can be sparse (here $q_2^*=0$).
-\end{itemize}
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Two consequences of projecting onto the origin}
-\begin{columns}[T]
-\column{0.49\textwidth}
-\centering
-\textbf{Side information shrinks the set}\\[4pt]
-\begin{tikzpicture}[scale=0.95,>={Stealth[length=2mm]}]
-  \draw[->,gray] (-0.2,0) -- (4.1,0) node[below left,font=\tiny]{component 1};
-  \draw[->,gray] (0,-0.2) -- (0,3.4) node[above right,font=\tiny,xshift=-4pt]{component 2};
-  \coordinate (a) at (1.2,2.6); \coordinate (b) at (2.8,3.0); \coordinate (c) at (3.6,1.8);
-  \coordinate (d) at (2.4,0.4); \coordinate (e) at (0.6,1.6);
-  \fill[ethblue!10,draw=ethblue,thick] (a)--(b)--(c)--(d)--(e)--cycle;
-  \fill[todoorange!25,draw=todoorange,thick] (2.0,2.2)--(3.0,2.5)--(3.1,1.6)--(2.3,1.4)--cycle;
-  \foreach \p in {a,b,c,d,e} \fill[srcgreen] (\p) circle (1.8pt);
-  \fill (0,0) circle (1.5pt) node[below left,font=\scriptsize]{$0$};
-  \draw[dashed,ethblue] (0,0) -- (0.923,1.385);
-  \fill[ethblue] (0.923,1.385) circle (2.2pt) node[left=2pt,font=\scriptsize]{$f^*$};
-  \draw[dashed,todoorange!90!black] (0,0) -- (2.3,1.4);
-  \fill[todoorange!90!black] (2.3,1.4) circle (2.2pt) node[below right=0pt,font=\scriptsize]{$f^*_{\mathcal H}$};
-  \node[font=\tiny,ethblue] at (3.55,2.75) {$\Delta^L$};
-  \node[font=\tiny,todoorange!90!black] at (2.6,2.05) {$\mathcal H$};
+\begin{frame}% Cindy, slide 12
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{39}}};
 \end{tikzpicture}
+\end{frame}
 
-\vspace{2pt}
-{\footnotesize Full simplex: the adversary can push towards $0$.
-A smaller set $\mathcal H$ (prior, covariate matching, \alert{target labels}) keeps
-$f^*_{\mathcal H}$ away from $0$, closer to the real signal.}
-
-\column{0.49\textwidth}
-\centering
-\textbf{Heterogeneous effects are removed}\\[4pt]
-\begin{tikzpicture}[scale=0.95,>={Stealth[length=2mm]}]
-  \draw[->,gray] (-0.2,0) -- (4.4,0) node[below left,font=\tiny]{shared $f_1$};
-  \draw[->,gray] (0,-1.9) -- (0,1.9) node[above right,font=\tiny,xshift=-4pt]{sign-flipping $f_2$};
-  \draw[ethblue!40,line width=4pt] (2.2,-1.5) -- (2.2,1.4);
-  \foreach \y in {1.4,0.8,-0.4,-1.0,-1.5} \fill[srcgreen] (2.2,\y) circle (1.8pt);
-  \fill (0,0) circle (1.5pt) node[below left,font=\scriptsize]{$0$};
-  \draw[dashed,ethblue] (0,0) -- (2.2,0);
-  \fill[ethblue] (2.2,0) circle (2.2pt) node[above right=1pt and 3pt,font=\scriptsize,fill=white,inner sep=1pt]{$f^*=(f_1,0)$};
+\begin{frame}% Cindy, slide 13
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{40}}};
 \end{tikzpicture}
-
-\vspace{2pt}
-{\footnotesize All sources share $f_1$; $f_2$ changes sign across sources. The hull crosses
-$f_2=0$, so $f^*$ keeps $f_1$ and sets $f_2$ to $0$.
-\textbf{Our toy example} is this picture with no shared part: $f^*=0$.}
-\end{columns}
-
-\vspace{2pt}
-{\tiny Redrawn after Fig.~2 of Wang, Bühlmann \& Guo ($p=2$, $L=5$, additive source models); coordinates are illustrative.}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{From population to data: the estimation pipeline}
-\centering
-\begin{tikzpicture}[node distance=4mm,
-   st/.style={draw,rounded corners,fill=softgray,minimum height=11mm,text width=22mm,align=center,font=\scriptsize},
-   >={Stealth[length=2.3mm]}]
-  \node[st] (a) {\textbf{1. Fit per source}\\any learner\\(RF, XGBoost, NN)};
-  \node[st,right=of a] (b) {\textbf{2. Evaluate on target $X$}\\plug-in Gram matrix $\widetilde\Gamma$};
-  \node[st,right=of b,fill=todoorange!12,draw=todoorange] (c) {\textbf{3. Bias-correct}\\sample split +\\density ratios};
-  \node[st,right=of c] (d) {\textbf{4. Solve QP}\\weights $\widehat q$\\on the simplex};
-  \node[st,right=of d,fill=ethblue!12,draw=ethblue] (e) {\textbf{5. Aggregate}\\$\widehat f=\sum_l\widehat q_l\widehat f^{(l)}$};
-  \foreach \u/\v in {a/b,b/c,c/d,d/e} \draw[->,thick] (\u)--(\v);
+\begin{frame}% Cindy, slide 14
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{41}}\only<2>{\cindypage{42}}\only<3>{\cindypage{43}}\only<4>{\cindypage{44}}};
 \end{tikzpicture}
-
-\vspace{0.8em}
-\begin{columns}[T]
-\column{0.47\textwidth}
-\textbf{Why step 3?}\\[2pt]\small
-Errors of the fitted models enter $\widetilde\Gamma$ at \emph{first order}. A held-out
-half of each source, reweighted to the target, estimates and removes that bias.
-\column{0.47\textwidth}
-\textbf{What the rates say (in words)}\\[2pt]\small
-Error of $\widehat f$ $\approx$ error of the source fits
-$+$ a correction term that is \alert{one order smaller} after bias correction
-$+$ a $1/\sqrt N$ target-sample term. Scales polynomially in the signal size $M$.
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Reviewer view: what DRoL gets right}
-\begin{columns}[T]
-\column{0.48\textwidth}
-\textbf{Strengths}
-\begin{itemize}\small
-  \item \alert{Model-agnostic}: any ML learner + a tiny QP.
-  \item Explains a real failure of GroupDRO under unequal noise.
-  \item Finite-sample rates for black-box learners via one generic ``source-fit rate''.
-  \item Interpretable source weights; priors enter as a smaller weight set.
-  \item Best worst-case reward vs.\ ERM, importance weighting, GroupDRO (simulations;
-        Beijing PM2.5 in all but one year--season).
-\end{itemize}
-\column{0.48\textwidth}
-\textbf{Is it incremental?}
-\begin{itemize}\small
-  \item Identification (``weighted average, weights from a QP'') is close to
-        \emph{magging} (2016); the change is measuring geometry on \alert{target} $X$.
-  \item Genuinely new: the unlabelled-target formulation, the bias-corrected
-        estimator and its rates for general learners.
-  \item Verdict to discuss with supervisor: \emph{solid extension, modest conceptual novelty
-        at population level}.
-\end{itemize}
-\end{columns}
+\begin{frame}% Cindy, slide 15
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{45}}};
+\end{tikzpicture}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Reviewer view: caveats and possible overclaims}
-\footnotesize
-\renewcommand{\arraystretch}{1.12}
-\begin{tabular}{@{}P{0.27\textwidth}P{0.66\textwidth}@{}}
-\toprule
-\textbf{Issue} & \textbf{Why it matters} \\
-\midrule
-Bounded density ratios & Bias correction needs $\omega^{(l)}\in[c_1,c_2]$, exactly what fails under the
-\emph{strong} covariate shift that motivates the paper. \\
-$\lambda_{\min}(\Gamma)>0$ & Similar sources make $\Gamma$ ill-conditioned; the effect on the weights is not quantified. \\
-Choice of ``null'' model & Reward is relative to predicting $0$; shifting $Y$ by a constant can change $f^*$
-(only equivariant for centred $Y$). \emph{To verify.} \\
-Privacy framing & ``Only models are shared'', yet target covariates are sent to each source for density ratios. \\
-\bottomrule
-\end{tabular}
+\begin{frame}% Cindy, slide 16
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{46}}};
+\end{tikzpicture}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Checking the proofs with LLMs}
-\small Course requirement: use LLMs to check proofs/code, then verify every raised issue yourselves.
-
-\vspace{0.4em}
-\renewcommand{\arraystretch}{1.3}
-\begin{tabular}{@{}P{0.20\textwidth}P{0.36\textwidth}P{0.17\textwidth}P{0.17\textwidth}@{}}
-\toprule
-\textbf{Result} & \textbf{Issue raised by LLM} & \textbf{Real?} & \textbf{Severity} \\
-\midrule
-Thm.~2.1 (identif.) & \emph{e.g.\ minimax swap needs compactness of $\mathcal F$?} & \emph{yes / no} & \emph{minor / major} \\
-Thm.~4.2 (bias corr.) & \emph{\dots} & & \\
-Code (DRoL repo) & \emph{\dots} & & \\
-\bottomrule
-\end{tabular}
-
-\vspace{0.6em}
-\todobox{run the checks, keep only issues you verified by hand, and report LLM mistakes as well (needed for the report appendix).}
+\begin{frame}% Cindy, slide 17
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{47}}};
+\end{tikzpicture}
 \end{frame}
 
-% ============================================================================
 \section{Open problem: what if a few target labels exist?}
-% ============================================================================
 
-\begin{frame}{When DRoL returns zero}
-\begin{columns}[c]
-\column{0.50\textwidth}
-\centering
-\begin{tikzpicture}[x=1cm,y=1cm,>={Stealth[length=2.2mm]}]
-  \draw[ethblue,line width=3pt,opacity=0.25] (-2.3,0) -- (2.3,0);
-  \fill[srcgreen] (2.3,0) circle (3pt) node[right=3pt,font=\small]{$f^{(1)}\!=x$};
-  \fill[srcgreen] (-2.3,0) circle (3pt) node[left=3pt,font=\small]{$f^{(2)}\!=-x$};
-  \fill[ethblue] (0,0) circle (3pt) node[below=4pt,font=\small,ethblue]{DRoL: $f^*=0$};
-  \fill[tgtred] (1.84,0) circle (3pt) node[below=4pt,font=\small,tgtred,xshift=4pt]{target};
-  \draw[<->,thick,gray] (0,0.75) -- node[above,font=\scriptsize,black]{gap $=0.64$} (1.84,0.75);
-  \node[font=\scriptsize,gray,align=center] at (0,-1.4)
-     {hull of source models $=$ segment; the point nearest $0$ is $0$ itself};
+\begin{frame}% Cindy, slide 18
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{48}}\only<2>{\cindypage{49}}\only<3>{\cindypage{50}}};
 \end{tikzpicture}
-
-\vspace{0.4em}
-{\scriptsize $X=\pm1$ equally likely, $Y^{(1)}=X+\varepsilon$, $Y^{(2)}=-X+\varepsilon$,
-target $Y|X = 0.9\,\mathbf P^{(1)}+0.1\,\mathbf P^{(2)}$.}
-
-\column{0.46\textwidth}
-\begin{itemize}\small
-  \item The target \alert{is} inside DRoL's uncertainty class, yet DRoL predicts $0$.
-  \item Not a finite-sample effect: the gap of $0.64$ stays with infinite source data and
-        infinite target covariates.
-  \item Reason: every mixture has the \emph{same} $\Q_X$, so unlabelled target data cannot tell
-        them apart.
-  \item With only $m$ target labels, a simple estimate already reaches gap
-        $0.61/m$ ($=0.061$ at $m=10$).
-\end{itemize}
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Our follow-up question}
-\centering
-\begin{tikzpicture}
-  \node[draw=ethblue,very thick,rounded corners,fill=ethblue!6,inner sep=10pt,
-        text width=0.82\textwidth,align=center,font=\normalsize]
-  {Can a \textbf{few target labels} estimate the target reward well enough to remove DRoL's
-   conservatism, while \textbf{keeping calibrated worst-case protection} and beating
-   target-only learning when the sources transfer?};
+\begin{frame}% Cindy, slide 19
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{51}}\only<2>{\cindypage{52}}\only<3>{\cindypage{53}}\only<4>{\cindypage{54}}};
 \end{tikzpicture}
-
-\vspace{0.8em}
-\begin{columns}[T]
-\column{0.47\textwidth}
-\textbf{Why this is the right next question}
-\begin{itemize}\small
-  \item Labels are the \emph{only} information that separates the mixtures.
-  \item In practice a handful of labelled target cases is common (pilot study, audit).
-  \item DRoL's own Sec.~5.2 uses labels only as a heuristic prior, without guarantees.
-\end{itemize}
-\column{0.47\textwidth}
-\textbf{The two failure modes to avoid}
-\begin{itemize}\small
-  \item \emph{Trust labels fully}: overfits when $m$ is tiny.
-  \item \emph{Ignore labels}: DRoL's gap never shrinks.
-  \item Goal: a \alert{calibrated transition} from $m=0$ (DRoL) to $m\to\infty$ (target-optimal).
-\end{itemize}
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Is it new? Closest work}
-\scriptsize
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}P{0.20\textwidth}P{0.24\textwidth}P{0.24\textwidth}P{0.24\textwidth}@{}}
-\toprule
-& \textbf{How labels enter} & \textbf{Models} & \textbf{Guarantee} \\
-\midrule
-DRoL Sec.~5.2 & labels set a prior ball for the weights & any learner & none for the labelled variant \\
-GART / TransDRO \cit{Xiong, Guo, Cai} & keep mixtures whose target error is within $\tau$ & linear, high-dim & rate $\le$ target-only; faster if sources transfer \\
-GUARD \cit{Xiong, Guo, Cai, 2026} & labels + unlabelled $X$, cross-fitting, penalty $\lambda$ & linear update of a deployed model & asymptotic CI for a projected coefficient \\
-\textbf{Ours (planned)} & labels estimate the $L$ numbers of the \alert{reward functional} & any learner & \alert{finite-sample} certificate on target reward \\
-\bottomrule
-\end{tabular}
+\begin{frame}% Cindy, slide 20
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{55}}\only<2>{\cindypage{56}}\only<3>{\cindypage{57}}\only<4>{\cindypage{58}}};
+\end{tikzpicture}
+\end{frame}
 
-\vspace{0.6em}
-\todobox{GUARD is very close. Read it fully and agree with your supervisor on the exact
-difference before the talk.}
+\begin{frame}% Cindy, slide 21
+\begin{tikzpicture}[remember picture,overlay]
+  \node[anchor=north west,inner sep=0pt] at (current page.north west) {\only<1>{\cindypage{59}}};
+\end{tikzpicture}
 \end{frame}
 
 % ============================================================================
