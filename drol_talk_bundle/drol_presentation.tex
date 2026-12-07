@@ -643,36 +643,101 @@ difference before the talk.}
 \section{Key ideas: labels only need to pin down $L$ numbers}
 % ============================================================================
 
-\begin{frame}{Key observation: split the reward into two parts}
-\begin{columns}[c]
-\column{0.52\textwidth}
-\centering
-\begin{tikzpicture}[
-   box/.style={draw,rounded corners,minimum height=12mm,text width=36mm,align=center,font=\small},
-   >={Stealth[length=2.3mm]}]
-  \node[box,fill=softgray] (u) at (0,0.9) {\textbf{many unlabelled $X$}\\$\Gamma$: $L\times L$ Gram matrix};
-  \node[box,fill=todoorange!12,draw=todoorange] (l) at (0,-0.9) {\textbf{few labelled $(X,Y)$}\\$b_l=\E_{\Q}[Y f^{(l)}(X)]$};
-  \node[box,fill=ethblue!12,draw=ethblue,text width=27mm] (r) at (4.9,0)
-       {target reward of\\any mixture $q$:\\[2pt]$2\,q^\top b-q^\top\Gamma q$};
-  \draw[->,thick] (u.east) -- (r.west); \draw[->,thick] (l.east) -- (r.west);
+\begin{frame}{Key observation: what do the labels need to tell us?}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\small
+\textbf{1. Reward of any prediction $f$ on the target}
+\begin{align*}
+\mathcal R_\Q(f)&=\E_\Q[Y^2]-\E_\Q\big[(Y-f(X))^2\big]\\
+&=2\,\E_\Q[Y f(X)]-\E_\Q[f(X)^2]
+\end{align*}
+\textbf{2. Take a mixture of the sources} $g_q=\sum_l q_l f^{(l)}$
+\begin{align*}
+\E_\Q[Y g_q]&=\textstyle\sum_l q_l\,\textcolor{todoorange}{\E_\Q[Y f^{(l)}]}=q^\top \textcolor{todoorange}{b},\\
+\E_\Q[g_q^2]&=\textstyle\sum_{k,l}q_kq_l\,\textcolor{ethblue}{\E_\Q[f^{(k)}f^{(l)}]}=q^\top\textcolor{ethblue}{\Gamma} q,
+\end{align*}
+{\footnotesize with $\textcolor{todoorange}{b_l=\E_\Q[Y f^{(l)}(X)]}$ and $\textcolor{ethblue}{\Gamma_{kl}=\E_\Q[f^{(k)}(X)f^{(l)}(X)]}$.\par}
+\vspace{0.4em}
+\textbf{3. So the target reward of every mixture is}
+\[
+\boxed{\;\mathcal R_\Q(g_q)=2\,q^\top\textcolor{todoorange}{b}-q^\top\textcolor{ethblue}{\Gamma}\,q\;}
+\]
+
+\column{0.40\textwidth}
+\footnotesize
+\begin{tikzpicture}
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,text width=0.95\linewidth,inner sep=5pt] (g)
+    {\textcolor{ethblue}{\textbf{$\Gamma$: only $X$ needed}}\\ estimated from unlabelled target data. DRoL already has it.};
+  \node[draw=todoorange,thick,rounded corners,fill=todoorange!8,text width=0.95\linewidth,inner sep=5pt,below=3mm of g] (b)
+    {\textcolor{todoorange!90!black}{\textbf{$b$: $Y$ needed}}\\ $L$ numbers, one per source: how much source $l$ agrees with the target labels. DRoL does not have it.};
 \end{tikzpicture}
 
-\column{0.45\textwidth}
-\begin{itemize}\small
-  \item The target reward of a mixture of sources is \alert{known up to $L$ inner products} $b$.
-  \item If the target is a mixture $q^{\Q}$, then $b=\Gamma q^{\Q}$.
-  \item So labels must estimate $L$ numbers, \emph{not} a whole regression function.
-  \item This is why few labels can be enough when $L$ is small.
-\end{itemize}
-\end{columns}
-
 \vspace{0.5em}
-{\scriptsize Toy example: $\Gamma$ is singular ($f^{(2)}=-f^{(1)}$), which violates DRoL's rate assumptions;
-everything above still applies.}
+If the target is a mixture $q^\circ$ of the sources, then $\textcolor{todoorange}{b}=\textcolor{ethblue}{\Gamma}q^\circ$:
+$b$ locates the target in the hull.
+
+\vspace{0.4em}
+\alert{The labels only have to estimate $L$ averages, not a regression function.}
+\end{columns}
 \end{frame}
 
 % ----------------------------------------------------------------------------
-\begin{frame}{The method: DRoL on a label-driven plausible set}
+\begin{frame}{From labels to windows: a confidence box for $b$}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\small
+\textbf{Each $b_l$ is a mean.} With $Z_{il}=Y_i\,f^{(l)}(X_i)$, the $m$ labels give i.i.d.\ draws with mean $b_l$:
+\[
+\widehat b_l=\frac1m\sum_{i=1}^m Y_i\,f^{(l)}(X_i).
+\]
+\textbf{A window per source:} $\big[\widehat b_l-w_l,\ \widehat b_l+w_l\big]$.
+
+\vspace{0.3em}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[->,gray] (-0.2,0) -- (5.4,0);
+  \fill[todoorange!25] (1.2,-0.18) rectangle (4.0,0.18);
+  \draw[todoorange,thick] (1.2,-0.25) -- (1.2,0.25) (4.0,-0.25) -- (4.0,0.25);
+  \fill[todoorange] (2.6,0) circle (2pt) node[above=4pt,font=\scriptsize] {$\widehat b_l$};
+  \fill[tgtred] (3.5,0) circle (2pt) node[above=4pt,font=\scriptsize,tgtred] {true $b_l$};
+  \draw[<->,font=\scriptsize] (2.6,-0.42) -- node[below] {$w_l$} (4.0,-0.42);
+\end{tikzpicture}
+
+\vspace{0.2em}
+\raggedright
+\textbf{Choose $w_l$} so that each window misses with probability at most $\alpha/L$.
+Union bound: \emph{all} $L$ windows contain $b$ with probability $\ge1-\alpha$.
+
+\column{0.47\textwidth}
+\footnotesize
+\textbf{Three ways to set the width}\\[3pt]
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lll@{}}
+\toprule
+window & width $w_l$ & valid \\
+\midrule
+Chebyshev & $\sqrt{LV/(\alpha m)}$ & every $m$ \\
+median-of-means & $2\sqrt{V/\lfloor m/k\rfloor}$ & every $m$ \\
+studentized & $z_{1-\alpha/(2L)}\,\widehat s_l/\sqrt m$ & as $m\to\infty$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.4em}
+{\scriptsize $V$: a known bound on $\mathrm{Var}(Z_{il})$; $k\approx8\log(L/\alpha)$ groups; $\widehat s_l$: sample standard deviation.}
+
+\vspace{0.4em}
+\textbf{Example (Chebyshev):} $\Pr(|\widehat b_l-b_l|>w)\le V/(mw^2)$; set this to $\alpha/L$ and solve for $w$.
+
+\vspace{0.4em}
+\textbf{Level 2} (first two rows): valid at every $m$, needs a known $V$.\\
+\textbf{Level 1} (studentized): needs no constants, valid as $m\to\infty$, like the paper.\\
+Windows shrink like $1/\sqrt m$.
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{From windows to a plausible set, and two rules}
 \begin{columns}[c]
 \column{0.40\textwidth}
 \centering
@@ -688,46 +753,24 @@ everything above still applies.}
 \end{tikzpicture}
 
 \column{0.58\textwidth}
-\begin{enumerate}\footnotesize
-  \item $\widehat\Gamma$ from the $N$ unlabelled target points.
-  \item $\widehat b_l=\frac1m\sum_iY_i\,g_l(X_i)$ from the $m$ labels.
-  \item A box $|\widehat b_l-b_l|\le w_l$:
-        \textbf{level 2} (Chebyshev / median-of-means, needs a known variance bound, valid at every $m$) or
-        \textbf{level 1} (studentized / $\log m/\sqrt m$, no constants, valid as $m\to\infty$).
-  \item Plausible set $\mathcal H_m=\{q\in\Delta^L:\ |(\widehat\Gamma q)_l-\widehat b_l|\le w_l\ \forall l\}$.
-  \item Two rules on $\mathcal H_m$:
-        \textcolor{todoorange!90!black}{\textbf{reward rule}} = DRoL on $\mathcal H_m$ (point nearest $0$);
-        \textcolor{ethblue}{\textbf{regret rule}} = centre of $\mathcal H_m$.
-        Empty set $\Rightarrow$ fall back to DRoL.
-\end{enumerate}
-{\scriptsize Computation: the reward rule is a QP in $L$ variables; the regret rule enumerates the corners of
-$\mathcal H_m$, then solves one small convex program.}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{How the proofs fit together}
-\centering
-\begin{tikzpicture}[node distance=5mm and 7mm,
-  box/.style={draw,rounded corners,align=center,font=\footnotesize,minimum height=11mm,text width=33mm},
-  key/.style={box,fill=ethblue!10,draw=ethblue},
-  prob/.style={box,fill=todoorange!12,draw=todoorange},
-  >={Stealth[length=2mm]}]
-  \node[box] (id) {\textbf{Identities}\\ $b=\Gamma q^\circ$,\\ reward $=2q^\top b-q^\top\Gamma q$};
-  \node[key,right=of id] (E) {\textbf{Good event $E$}\\ the box contains $b$\\ $\Rightarrow q^\circ\in\mathcal H_m$};
-  \node[prob,above=of E] (P) {\textbf{$E$ is likely}\\ level 2: every $m$\\ level 1: as $m\to\infty$};
-  \node[box,right=of E] (core) {\textbf{Convex geometry}\\ certificates, rates,\\ comparison with DRoL};
-  \node[box,below=of core] (main) {\textbf{Main theorems}\\ exact source functions};
-  \node[box,left=of main] (emp) {\textbf{Fully empirical}\\ widen the box by\\ $\varepsilon_N+\delta_n\widehat B$};
-  \draw[->,thick] (id) -- (E); \draw[->,thick] (P) -- (E); \draw[->,thick] (E) -- (core);
-  \draw[->,thick] (core) -- (main); \draw[->,thick] (main) -- (emp);
-\end{tikzpicture}
-
-\vspace{0.6em}
 \small
-\textbf{One idea carries everything:} only one step is random (does the box contain $b$?). Given that it does,
-every certificate and rate is a deterministic consequence of convexity, so the two levels differ only in
-how the box is built.
+\textbf{Plausible set:} keep every mixture whose implied $b=\Gamma q$ falls inside all $L$ windows,
+\[
+\mathcal H_m=\big\{q\in\Delta^L:\ |(\widehat\Gamma q)_l-\widehat b_l|\le w_l\ \ \forall l\big\}.
+\]
+\textbf{Why it works:} if the windows contain $b$, then $\Gamma q^\circ=b$ is inside them, so
+$q^\circ\in\mathcal H_m$ (probability $\ge1-\alpha$).
+
+\vspace{0.3em}
+\textbf{Two rules on $\mathcal H_m$}
+\begin{itemize}\footnotesize
+  \item \textcolor{todoorange!90!black}{\textbf{reward rule}}: DRoL on $\mathcal H_m$, the point of the set nearest $0$;
+  \item \textcolor{ethblue}{\textbf{regret rule}}: the centre of $\mathcal H_m$;
+  \item empty set $\Rightarrow$ fall back to DRoL.
+\end{itemize}
+{\scriptsize The set is a polytope (linear constraints): the reward rule is a QP in $L$ variables; the regret rule enumerates the
+corners, then solves one small convex program.}
+\end{columns}
 \end{frame}
 
 % ----------------------------------------------------------------------------
