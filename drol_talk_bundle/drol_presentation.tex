@@ -774,31 +774,6 @@ corners, then solves one small convex program.}
 \end{frame}
 
 % ----------------------------------------------------------------------------
-\begin{frame}{How the proofs fit together}
-\centering
-\begin{tikzpicture}[node distance=5mm and 7mm,
-  box/.style={draw,rounded corners,align=center,font=\footnotesize,minimum height=11mm,text width=33mm},
-  key/.style={box,fill=ethblue!10,draw=ethblue},
-  prob/.style={box,fill=todoorange!12,draw=todoorange},
-  >={Stealth[length=2mm]}]
-  \node[box] (id) {\textbf{Identities}\\ $b=\Gamma q^\circ$,\\ reward $=2q^\top b-q^\top\Gamma q$};
-  \node[key,right=of id] (E) {\textbf{Good event $E$}\\ the box contains $b$\\ $\Rightarrow q^\circ\in\mathcal H_m$};
-  \node[prob,above=of E] (P) {\textbf{$E$ is likely}\\ level 2: every $m$\\ level 1: as $m\to\infty$};
-  \node[box,right=of E] (core) {\textbf{Convex geometry}\\ certificates, rates,\\ comparison with DRoL};
-  \node[box,below=of core] (main) {\textbf{Main theorems}\\ exact source functions};
-  \node[box,left=of main] (emp) {\textbf{Fully empirical}\\ widen the box by\\ $\varepsilon_N+\delta_n\widehat B$};
-  \draw[->,thick] (id) -- (E); \draw[->,thick] (P) -- (E); \draw[->,thick] (E) -- (core);
-  \draw[->,thick] (core) -- (main); \draw[->,thick] (main) -- (emp);
-\end{tikzpicture}
-
-\vspace{0.6em}
-\small
-\textbf{One idea carries everything:} only one step is random (does the box contain $b$?). Given that it does,
-every certificate and rate is a deterministic consequence of convexity, so the two levels differ only in
-how the box is built.
-\end{frame}
-
-% ----------------------------------------------------------------------------
 \begin{frame}{What we prove (exact source functions)}
 \small
 \begin{columns}[T]
