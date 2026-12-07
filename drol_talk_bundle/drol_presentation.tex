@@ -132,29 +132,6 @@ How do we predict well on a \alert{new population} when we only have labels from
 \end{tikzpicture}
 \end{frame}
 
-% ---------------------------------------------------------------------------- 2
-\newcommand{\pw}[4]{\uncover<#1->{#2} & \uncover<#1->{#3} & \uncover<#1->{#4}}
-\begin{frame}{Previous work}
-\centering
-{\small Motivation: handle uncertainty under distribution shift}\\[2pt]
-\scriptsize
-\renewcommand{\arraystretch}{1.0}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}@{}}
-\toprule
-\textbf{Previous work} & \textbf{Main contribution} & \textbf{Caveat}\\
-\midrule
-\pw{1}{Mansour et al.\ (2008)}{Mixture-of-sources domain adaptation}{Relies on assumptions about the target mixture}\\
-\pw{2}{Meinshausen \& Bühlmann (2015)}{Maximin effects}{Can remove heterogeneous but useful signals}\\
-\pw{3}{Bühlmann \& Meinshausen (2016)}{Magging: robust model aggregation}{Population geometry is similar to DRoL}\\
-\pw{4}{Sagawa et al.\ (2020)}{Worst-group optimization}{Standard Group DRO does not use target covariates}\\
-\pw{5}{Agarwal \& Zhang (2022)}{Minimax regret}{General convex mixture problems can be intractable}\\
-\pw{6}{\alt<8>{\textcolor{todoorange}{\textbf{Wang et al.\ (2025)}}}{Wang et al.\ (2025)}}%
-      {\alt<8>{\textcolor{todoorange}{\textbf{Reward-based DRoL}}}{Reward-based DRoL}}%
-      {\alt<8>{\textcolor{todoorange}{\textbf{Can produce excessively conservative predictors}}}{Can produce excessively conservative predictors}}\\
-\pw{7}{Xiong et al.\ (2026)}{Target-guided robust transfer (GART)}{Improvements depend on transferability and statistical assumptions}\\
-\bottomrule
-\end{tabular}
-\end{frame}
 
 % ---------------------------------------------------------------------------- 3
 \begin{frame}{Uncertainty set}
@@ -685,6 +662,31 @@ all & level-2 set $=\Delta^L$ & 100\% & 100\% \\
 % ============================================================================
 \appendix
 \section*{Backup}
+
+% ---------------------------------------------------------------------------- 2
+\newcommand{\pw}[4]{#2 & #3 & #4}
+\begin{frame}{Backup: previous work}
+\centering
+{\small Motivation: handle uncertainty under distribution shift}\\[2pt]
+\scriptsize
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}@{}}
+\toprule
+\textbf{Previous work} & \textbf{Main contribution} & \textbf{Caveat}\\
+\midrule
+\pw{1}{Mansour et al.\ (2008)}{Mixture-of-sources domain adaptation}{Relies on assumptions about the target mixture}\\
+\pw{2}{Meinshausen \& Bühlmann (2015)}{Maximin effects}{Can remove heterogeneous but useful signals}\\
+\pw{3}{Bühlmann \& Meinshausen (2016)}{Magging: robust model aggregation}{Population geometry is similar to DRoL}\\
+\pw{4}{Sagawa et al.\ (2020)}{Worst-group optimization}{Standard Group DRO does not use target covariates}\\
+\pw{5}{Agarwal \& Zhang (2022)}{Minimax regret}{General convex mixture problems can be intractable}\\
+\pw{6}{\textcolor{todoorange}{\textbf{Wang et al.\ (2025)}}}%
+      {\textcolor{todoorange}{\textbf{Reward-based DRoL}}}%
+      {\textcolor{todoorange}{\textbf{Can produce excessively conservative predictors}}}\\
+\pw{7}{Xiong et al.\ (2026)}{Target-guided robust transfer (GART)}{Improvements depend on transferability and statistical assumptions}\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
 
 % ---------------------------------------------------------------------------- 6
 \begin{frame}{Backup: hospital example, the three optimal slopes}
