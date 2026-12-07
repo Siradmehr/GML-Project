@@ -105,6 +105,7 @@ How do we predict well on a \alert{new population} when we only have labels from
 % Cindy's part, rebuilt in LaTeX from her slides (cindy_slides.pdf).
 % Plots and diagrams are cropped from her PDF as they are.
 % ============================================================================
+\newcommand{\thmfourone}{\[\boxed{\ \big\|\widetilde f_H-f^*_H\big\|_{\ell_2(Q)}\ \lesssim\ \delta_n+tM\min\Big\{\delta_n^2+\frac{M^2}{\sqrt N}+M\delta_n,\ \rho_H\Big\}\ }\]}
 \newcommand{\cfig}[3]{\includegraphics[page=#1,trim=#2,clip,width=#3]{cindy_slides.pdf}}
 
 \section{Problem: robust learning from many sources}
@@ -138,7 +139,7 @@ How do we predict well on a \alert{new population} when we only have labels from
 {\small Motivation: handle uncertainty under distribution shift}\\[2pt]
 \scriptsize
 \renewcommand{\arraystretch}{1.0}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.40\textwidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}@{}}
 \toprule
 \textbf{Previous work} & \textbf{Main contribution} & \textbf{Caveat}\\
 \midrule
@@ -202,17 +203,6 @@ Y_B=3X+\varepsilon_B,\ \ \mathrm{Var}(\varepsilon_B)=100
 \uncover<2->{Assume $\E[X^2]=1$ and consider the prediction model $f_\beta(x)=\beta x$.}
 \end{frame}
 
-% ---------------------------------------------------------------------------- 6
-\begin{frame}{Hospital example}
-\begin{itemize}
-  \item<1-> Minimax squared error: $\displaystyle\min_\beta\max\big\{(1-\beta)^2+0.1,\ (3-\beta)^2+100\big\}$
-        \[\beta_{\text{risk}}=3\]
-  \item<2-> Minimax regret: $\displaystyle\min_\beta\max\big\{(1-\beta)^2,\ (3-\beta)^2\big\}$
-        \[\beta_{\text{regret}}=2\]
-  \item<3-> Maximin reward (DRoL): $\displaystyle\max_\beta\min\big\{2\beta-\beta^2,\ 6\beta-\beta^2\big\}$
-        \[\beta_{\text{DRoL}}=1\]
-\end{itemize}
-\end{frame}
 
 % ---------------------------------------------------------------------------- 7
 \begin{frame}{Hospital example}
@@ -267,57 +257,8 @@ Prediction slope $\beta$ & Worst risk & Worst regret & Worst reward\\
 \end{tikzpicture}
 \end{frame}
 
-% ---------------------------------------------------------------------------- 11
-\begin{frame}{Estimation and bias correction}
-\centering
-\[\widetilde\Gamma_{kl}=\frac1N\sum_{j=1}^N\widehat f^{(k)}\big(X^Q_j\big)\,\widehat f^{(l)}\big(X^Q_j\big)\]
-{\small natural estimator of $\Gamma$}
-\uncover<2->{
-\[\widehat\Gamma_{kl}=\widetilde\Gamma_{kl}-\widehat D_{kl}-\widehat D_{lk}\]
-{\small bias correction}}
 
-\vspace{0.6em}
-\begin{columns}[c]
-\column{0.32\textwidth}\centering
-\uncover<3->{$\displaystyle\omega^{(l)}(x)=\frac{dQ_X(x)}{dP^{(l)}_X(x)}$\\[3pt]{\small with covariate shift}}
-\column{0.32\textwidth}\centering
-\uncover<4->{$\displaystyle\widehat q=\arg\min_{q\in H}q^\top\widehat\Gamma q$}
-\column{0.32\textwidth}\centering
-\uncover<4->{$\displaystyle\boxed{\ \widehat f_H=\sum_{l=1}^L\widehat q_l\,\widehat f^{(l)}\ }$}
-\end{columns}
-\end{frame}
 
-% ---------------------------------------------------------------------------- 12
-\newcommand{\thmfourone}{\[\boxed{\ \big\|\widetilde f_H-f^*_H\big\|_{\ell_2(Q)}\ \lesssim\ \delta_n+tM\min\Big\{\delta_n^2+\frac{M^2}{\sqrt N}+M\delta_n,\ \rho_H\Big\}\ }\]}
-\begin{frame}{Theorem 4.1}
-\thmfourone
-\centering
-\small
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}ll@{}}
-\toprule
-Symbol & Interpretation\\
-\midrule
-$n=\min_l n_l$ & Smallest source sample size\\
-$N$ & Target covariate sample size\\
-$\delta_n$ & Source model estimation error\\
-$M$ & Scale of source models\\
-$\rho_H$ & Diameter of the uncertainty weight set\\
-$\Gamma$ & Population Gram matrix\\
-\bottomrule
-\end{tabular}
-\end{frame}
-
-% ---------------------------------------------------------------------------- 13
-\begin{frame}{Theorem 4.1}
-\thmfourone
-\small
-\textbf{Assumption 1.} The number of source domains $L$ is finite; the matrix $\Gamma$ is positive definite,
-$\lambda_{\min}(\Gamma)>0$; and for some constant $\sigma_\varepsilon^2>0$,
-\[\max_{l\in[L]}\ \max_{i\in[n_l]}\ \E\Big[\big(\varepsilon_i^{(l)}\big)^2\ \Big|\ X_i^{(l)}\Big]\le\sigma_\varepsilon^2.\]
-\textbf{Assumption 2.} With probability larger than $1-\tau_n$, with $\tau_n\to0$, there is a positive sequence $\delta_n$ such that
-\[\max_{l\in[L]}\ \max\Big\{\big\|\widehat f^{(l)}-f^{(l)}\big\|_{\ell_2(Q)},\ \big\|\widehat f^{(l)}-f^{(l)}\big\|_{\ell_4(Q)}\Big\}\le\delta_n.\]
-\end{frame}
 
 % ---------------------------------------------------------------------------- 14
 \begin{frame}{Theorem 4.1}
@@ -325,7 +266,7 @@ $\lambda_{\min}(\Gamma)>0$; and for some constant $\sigma_\varepsilon^2>0$,
 \centering
 The probability guarantee is greater than $1-\dfrac1{t^2}-\tau_n$, \ $t>1$.
 
-\vspace{0.6em}
+\vspace{0.1em}
 \uncover<2->{Under additional simplifying conditions
 \[\boxed{\ \big\|\widetilde f_H-f^*_H\big\|_{\ell_2(Q)}\ \lesssim\ \textcolor{srcgreen}{\delta_n}+\textcolor{ethblue}{M^2\delta_n}+\textcolor{todoorange}{\frac{M^3}{\sqrt N}}\ }\]}
 \raggedright
@@ -333,20 +274,12 @@ The probability guarantee is greater than $1-\dfrac1{t^2}-\tau_n$, \ $t>1$.
   \item<3-> \textcolor{srcgreen}{$\delta_n$}: error from fitting source models
   \item<4-> \textcolor{ethblue}{$M^2\delta_n$}: error from estimating aggregation weights
   \item<5-> \textcolor{todoorange}{$M^3/\sqrt N$}: error from estimating target expectations
+  \item<6-> with bias correction (Theorem 4.2), the middle term shrinks to $M^2\delta_n(r_n+\eta_\omega)$
 \end{itemize}
+\vspace{0.2em}
+{\scriptsize $\delta_n$: source model error;\ $M$: scale of source models;\ $N$: unlabelled target points;\ $\rho_H$: diameter of the weight set.}
 \end{frame}
 
-% ---------------------------------------------------------------------------- 15
-\begin{frame}{Theorem 4.2}
-\centering
-\[\boxed{\ \big\|\widehat f_H-f^*_H\big\|_{\ell_2(Q)}\ \lesssim\ \delta_n+M^2\delta_n\,(r_n+\eta_\omega)+\frac{M^3}{\sqrt N}\ }\]
-{\small simplified bound for the bias-corrected estimator}
-
-\vspace{1em}
-where
-\[r_n=\frac1{\sqrt{n\wedge N}}+\frac{\delta_n}M+\frac1{\delta_n\sqrt n}\]
-and $\eta_\omega$ is the density ratio estimation error.
-\end{frame}
 
 % ---------------------------------------------------------------------------- 16
 \begin{frame}{Beijing PM2.5 air pollution dataset}
@@ -403,23 +336,6 @@ Unbalanced actual target with true target distribution
 \end{tikzpicture}}
 \end{frame}
 
-% ---------------------------------------------------------------------------- 20
-\begin{frame}{Our follow-up question}
-Including a few target labels: $m$ labelled target observations.
-
-\vspace{0.4em}
-\uncover<2->{Estimate the target slope:\quad $\displaystyle\widehat a_m=\frac1m\sum_{i=1}^m X_i^QY_i^Q$}
-
-\vspace{0.4em}
-\uncover<3->{With noise variance $\tfrac14$:\quad $\E[\widehat a_m]=0.8$\quad and\quad
-$\mathrm{Var}(XY)=\underbrace{1-0.8^2}_{0.36}+\underbrace{0.25}_{\text{noise}}=0.61$}
-
-\vspace{0.4em}
-\uncover<4->{Therefore,\qquad $\displaystyle\boxed{\ \E\big[(\widehat a_m-0.8)^2\big]=\frac{0.61}m\ }$}
-
-\vspace{0.6em}
-\uncover<5->{Then, with just $m=10$:\quad $\dfrac{0.61}{10}=0.061$ expected excess risk.}
-\end{frame}
 
 % ---------------------------------------------------------------------------- 21
 \begin{frame}{Our follow-up question}
@@ -697,22 +613,11 @@ all & level-2 set $=\Delta^L$ & 100\% & 100\% \\
   \item \textbf{Level 1 without the margin is not safe:} the set shrinks around the best mixture of the
         \emph{fitted} models, not the truth.
   \item \alert{The bottleneck is model error on the target domain, not the number of labels.}
+  \item With the \emph{exact} source functions, level-1 certificates hold in $95$--$100\%$ of runs (backup).
 \end{itemize}
 \end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Experiment: with exact source functions the theory holds}
-\centering
-\includegraphics[width=0.98\textwidth]{fig/fig_oracle.pdf}
-
-\vspace{-0.2em}
-\begin{itemize}\scriptsize
-  \item Level-1 certificates hold in $95$--$100\%$ of runs (nominal $95\%$); level 2 always holds.
-  \item Level 2 becomes informative from $m\approx2000$: at $m=20\,000$ it certifies $0.56$, above DRoL's $0.48$.
-  \item CS-Regret is the most accurate method at $m=10$ ($0.080$, vs $0.133$ for DRoL-Label and $0.249$ for DRoL).
-\end{itemize}
-\end{frame}
 
 % ============================================================================
 \section{Limitations and conclusions}
@@ -755,6 +660,113 @@ all & level-2 set $=\Delta^L$ & 100\% & 100\% \\
 % ============================================================================
 \appendix
 \section*{Backup}
+
+% ---------------------------------------------------------------------------- 6
+\begin{frame}{Backup: hospital example, the three optimal slopes}
+\begin{itemize}
+  \item<1-> Minimax squared error: $\displaystyle\min_\beta\max\big\{(1-\beta)^2+0.1,\ (3-\beta)^2+100\big\}$
+        \[\beta_{\text{risk}}=3\]
+  \item<2-> Minimax regret: $\displaystyle\min_\beta\max\big\{(1-\beta)^2,\ (3-\beta)^2\big\}$
+        \[\beta_{\text{regret}}=2\]
+  \item<3-> Maximin reward (DRoL): $\displaystyle\max_\beta\min\big\{2\beta-\beta^2,\ 6\beta-\beta^2\big\}$
+        \[\beta_{\text{DRoL}}=1\]
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 11
+\begin{frame}{Backup: estimation and bias correction (DRoL)}
+\centering
+\[\widetilde\Gamma_{kl}=\frac1N\sum_{j=1}^N\widehat f^{(k)}\big(X^Q_j\big)\,\widehat f^{(l)}\big(X^Q_j\big)\]
+{\small natural estimator of $\Gamma$}
+\uncover<2->{
+\[\widehat\Gamma_{kl}=\widetilde\Gamma_{kl}-\widehat D_{kl}-\widehat D_{lk}\]
+{\small bias correction}}
+
+\vspace{0.6em}
+\begin{columns}[c]
+\column{0.32\textwidth}\centering
+\uncover<3->{$\displaystyle\omega^{(l)}(x)=\frac{dQ_X(x)}{dP^{(l)}_X(x)}$\\[3pt]{\small with covariate shift}}
+\column{0.32\textwidth}\centering
+\uncover<4->{$\displaystyle\widehat q=\arg\min_{q\in H}q^\top\widehat\Gamma q$}
+\column{0.32\textwidth}\centering
+\uncover<4->{$\displaystyle\boxed{\ \widehat f_H=\sum_{l=1}^L\widehat q_l\,\widehat f^{(l)}\ }$}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 12
+\begin{frame}{Backup: Theorem 4.1, symbols}
+\thmfourone
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Interpretation\\
+\midrule
+$n=\min_l n_l$ & Smallest source sample size\\
+$N$ & Target covariate sample size\\
+$\delta_n$ & Source model estimation error\\
+$M$ & Scale of source models\\
+$\rho_H$ & Diameter of the uncertainty weight set\\
+$\Gamma$ & Population Gram matrix\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 13
+\begin{frame}{Backup: Theorem 4.1, assumptions}
+\thmfourone
+\small
+\textbf{Assumption 1.} The number of source domains $L$ is finite; the matrix $\Gamma$ is positive definite,
+$\lambda_{\min}(\Gamma)>0$; and for some constant $\sigma_\varepsilon^2>0$,
+\[\max_{l\in[L]}\ \max_{i\in[n_l]}\ \E\Big[\big(\varepsilon_i^{(l)}\big)^2\ \Big|\ X_i^{(l)}\Big]\le\sigma_\varepsilon^2.\]
+\textbf{Assumption 2.} With probability larger than $1-\tau_n$, with $\tau_n\to0$, there is a positive sequence $\delta_n$ such that
+\[\max_{l\in[L]}\ \max\Big\{\big\|\widehat f^{(l)}-f^{(l)}\big\|_{\ell_2(Q)},\ \big\|\widehat f^{(l)}-f^{(l)}\big\|_{\ell_4(Q)}\Big\}\le\delta_n.\]
+\end{frame}
+
+% ---------------------------------------------------------------------------- 15
+\begin{frame}{Backup: Theorem 4.2 (bias-corrected estimator)}
+\centering
+\[\boxed{\ \big\|\widehat f_H-f^*_H\big\|_{\ell_2(Q)}\ \lesssim\ \delta_n+M^2\delta_n\,(r_n+\eta_\omega)+\frac{M^3}{\sqrt N}\ }\]
+{\small simplified bound for the bias-corrected estimator}
+
+\vspace{1em}
+where
+\[r_n=\frac1{\sqrt{n\wedge N}}+\frac{\delta_n}M+\frac1{\delta_n\sqrt n}\]
+and $\eta_\omega$ is the density ratio estimation error.
+\end{frame}
+
+% ---------------------------------------------------------------------------- 20
+\begin{frame}{Backup: a few labels already help (slope example)}
+Including a few target labels: $m$ labelled target observations.
+
+\vspace{0.4em}
+\uncover<2->{Estimate the target slope:\quad $\displaystyle\widehat a_m=\frac1m\sum_{i=1}^m X_i^QY_i^Q$}
+
+\vspace{0.4em}
+\uncover<3->{With noise variance $\tfrac14$:\quad $\E[\widehat a_m]=0.8$\quad and\quad
+$\mathrm{Var}(XY)=\underbrace{1-0.8^2}_{0.36}+\underbrace{0.25}_{\text{noise}}=0.61$}
+
+\vspace{0.4em}
+\uncover<4->{Therefore,\qquad $\displaystyle\boxed{\ \E\big[(\widehat a_m-0.8)^2\big]=\frac{0.61}m\ }$}
+
+\vspace{0.6em}
+\uncover<5->{Then, with just $m=10$:\quad $\dfrac{0.61}{10}=0.061$ expected excess risk.}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Backup: experiment with exact source functions}
+\centering
+\includegraphics[width=0.98\textwidth]{fig/fig_oracle.pdf}
+
+\vspace{-0.2em}
+\begin{itemize}\scriptsize
+  \item Level-1 certificates hold in $95$--$100\%$ of runs (nominal $95\%$); level 2 always holds.
+  \item Level 2 becomes informative from $m\approx2000$: at $m=20\,000$ it certifies $0.56$, above DRoL's $0.48$.
+  \item CS-Regret is the most accurate method at $m=10$ ($0.080$, vs $0.133$ for DRoL-Label and $0.249$ for DRoL).
+\end{itemize}
+\end{frame}
+
 % ============================================================================
 
 \begin{frame}{Backup: Which yardstick on a label-driven set?}
