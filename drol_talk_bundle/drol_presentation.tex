@@ -63,7 +63,7 @@
 \subtitle{Distributionally robust learning for multi-source unsupervised domain adaptation\\[2pt]
 \footnotesize Wang, Bühlmann \& Guo, NeurIPS 2025 \;(arXiv:2309.02211)}
 \author[R.~Karimian, C.~Kwok]{Radmehr Karimian \and Cindy Kwok}
-\institute[GML26]{Guarantees in Machine Learning (GML26) \;\textbullet\; Supervisor: \emph{Fanny Yang, }}
+\institute[GML26]{Guarantees in Machine Learning (GML26) \;\textbullet\; Supervisors: \emph{Fanny Yang, Julia Kostin}}
 \date[]{\emph{December 8, 2026}}
 
 \begin{document}
@@ -101,542 +101,343 @@ How do we predict well on a \alert{new population} when we only have labels from
 \end{frame}
 
 % ============================================================================
-\section{Problem: robust learning from many sources}
 % ============================================================================
+% Cindy's part, rebuilt in LaTeX from her slides (cindy_slides.pdf).
+% Plots and diagrams are cropped from her PDF as they are.
+% ============================================================================
+\newcommand{\cfig}[3]{\includegraphics[page=#1,trim=#2,clip,width=#3]{cindy_slides.pdf}}
 
-\begin{frame}{Motivation: labels live in the wrong place}
-\begin{columns}[c]
-\column{0.52\textwidth}
+\section{Problem: robust learning from many sources}
+
+% ---------------------------------------------------------------------------- 1
+\begin{frame}{Motivation}
 \centering
-\begin{tikzpicture}[scale=0.95,
-   src/.style={circle,fill=srcgreen,text=white,minimum size=7mm,font=\scriptsize\bfseries},
-   tgt/.style={circle,draw=tgtred,very thick,fill=white,text=tgtred,minimum size=7mm,font=\scriptsize\bfseries}]
-  \draw[rounded corners=12pt,fill=softgray,draw=gray!40] (-0.4,-0.3) rectangle (6.2,4.4);
-  \node[src] at (1.0,3.4) {S1}; \node[src] at (2.6,2.2) {S2};
-  \node[src] at (4.6,3.6) {S3}; \node[src] at (1.5,1.0) {S4};
-  \node[src] at (4.9,1.4) {S5};
-  \node[tgt] at (3.3,3.7) {T1}; \node[tgt] at (0.4,2.2) {T2};
-  \node[tgt] at (3.6,0.5) {T3}; \node[tgt] at (5.7,2.6) {T4};
-  \node[font=\scriptsize,gray] at (2.9,-0.05) {Beijing air-quality stations (schematic)};
+\begin{tikzpicture}[
+   src/.style={draw=ethblue,thick,rounded corners=6pt,fill=ethblue!12,minimum width=26mm,minimum height=13mm,align=center,font=\footnotesize},
+   tgt/.style={draw=todoorange,thick,rounded corners=6pt,fill=todoorange!15,minimum width=26mm,minimum height=13mm,align=center,font=\footnotesize},
+   fml/.style={align=center,font=\footnotesize}]
+  \node[src] (g) at (0,1.9)  {\textbf{\small Geneva}\\Apartment data\\Rent data};
+  \node[src] (b) at (0,0)    {\textbf{\small Bern}\\Apartment data\\Rent data};
+  \node[src] (s) at (0,-1.9) {\textbf{\small Basel}\\Apartment data\\Rent data};
+  \uncover<2->{
+  \node[tgt] (z) at (5.0,0) {\textbf{\small Zürich}\\Apartment data\\\textcolor{tgtred}{Rent unknown}};
+  \draw[ethblue,thin] (g.east) -- (z.west); \draw[ethblue,thin] (b.east) -- (z.west); \draw[ethblue,thin] (s.east) -- (z.west);}
+  \uncover<3->{
+  \node[fml] at (10.0,1.9)  {$\big(X^{(l)}_i,Y^{(l)}_i\big)\sim P^{(l)}$\\$L$ source domains with labelled data};
+  \node[fml] at (10.0,0.55) {$f^{(l)}(x)=\E_{P^{(l)}}[Y\mid X=x]$\\conditional mean function per source};
+  \node[fml] at (10.0,-0.8) {$Q=(Q_X,Q_{Y|X})$\\target distribution (only $Q_X$ observable)};}
+  \uncover<4->{
+  \node[align=center,font=\small] at (10.0,-2.2) {\alert{How should we combine these models}\\\alert{to predict rent prices in Zürich?}};}
 \end{tikzpicture}
-
-\vspace{2pt}
-{\scriptsize
-\tikz\node[circle,fill=srcgreen,minimum size=2.5mm,inner sep=0]{}; labelled source (PM2.5 measured)\quad
-\tikz\node[circle,draw=tgtred,thick,minimum size=2.5mm,inner sep=0]{}; target (only weather covariates)}
-
-\column{0.45\textwidth}
-\begin{itemize}
-  \item Hospitals, sensor sites, countries: each source has its own $X$-distribution
-        \emph{and} its own $X\!\to\!Y$ relation.
-  \item The target has covariates but \alert{no labels}.
-  \item Pooled ERM fits the ``average'' source and can fail badly on the target.
-  \item Privacy: often only \emph{fitted models} may leave a site.
-\end{itemize}
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{The setting: multi-source unsupervised domain adaptation}
+% ---------------------------------------------------------------------------- 2
+\newcommand{\pw}[4]{\uncover<#1->{#2} & \uncover<#1->{#3} & \uncover<#1->{#4}}
+\begin{frame}{Previous work}
 \centering
-\begin{tikzpicture}[node distance=3mm,
-   box/.style={draw,rounded corners,minimum height=9mm,minimum width=26mm,align=center,font=\small},
-   >={Stealth[length=2.5mm]}]
-  \node[box,fill=srcgreen!15,draw=srcgreen] (s1) {Source 1\\$(X,Y)\sim\mathbf P^{(1)}$};
-  \node[box,fill=srcgreen!15,draw=srcgreen,below=of s1] (s2) {Source 2\\$(X,Y)\sim\mathbf P^{(2)}$};
-  \node[below=1mm of s2] (dots) {$\vdots$};
-  \node[box,fill=srcgreen!15,draw=srcgreen,below=1mm of dots] (sL) {Source $L$\\$(X,Y)\sim\mathbf P^{(L)}$};
-  \node[box,fill=tgtred!10,draw=tgtred,right=45mm of s2,minimum width=34mm] (t)
-        {Target\\only $X\sim\Q_X$\\[1pt]{\scriptsize $\Q_{Y|X}$ unknown}};
-  \draw[->,thick,gray] (s1.east) -- node[above,sloped,font=\scriptsize]{?} (t.west);
-  \draw[->,thick,gray] (s2.east) -- (t.west);
-  \draw[->,thick,gray] (sL.east) -- (t.west);
-\end{tikzpicture}
-
-\vspace{0.6em}
-\begin{columns}[T]
-\column{0.46\textwidth}
-\textbf{Two kinds of shift allowed}
-\begin{itemize}\small
-  \item covariate shift: $\mathbf P_X^{(l)}\neq \Q_X$
-  \item posterior drift: $\mathbf P_{Y|X}^{(l)}\neq \Q_{Y|X}$
-\end{itemize}
-\column{0.46\textwidth}
-\textbf{Consequence}\\[2pt]
-\small $\Q_{Y|X}$ is \alert{not identifiable}: no method can be optimal for the true target,
-so we ask for \emph{worst-case} guarantees instead.
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{A short history of the Problem}
-\centering
-\begin{tikzpicture}[x=1cm,y=1cm,
-   ev/.style={align=center,font=\scriptsize,text width=2.5cm},
-   dot/.style={circle,fill=ethblue,minimum size=2.2mm,inner sep=0}]
-  \draw[very thick,gray!60,-{Stealth}] (0,0) -- (14.0,0);
-  \foreach \x/\yr in {0.9/2008,3.0/2015,5.1/2016,7.2/2020,9.3/2022,11.4/2025,13.3/2026}
-     {\node[dot] at (\x,0){}; \node[font=\scriptsize\bfseries,below=2pt] at (\x,-0.05){\yr};}
-  \node[ev,above] at (0.9,0.35) {\textbf{Mansour et al.}\\mixture-of-sources DA bounds\\(labels via weighting)};
-  \node[ev,below] at (3.0,-0.55) {\textbf{Meinshausen \& Bühlmann}\\\emph{maximin effects}:\\worst-case explained variance, linear};
-  \node[ev,above] at (5.1,0.35) {\textbf{Bühlmann \& Meinshausen}\\\emph{magging}: maximin =\\convex-hull point nearest 0};
-  \node[ev,below] at (7.2,-0.55) {\textbf{Sagawa et al.}\\GroupDRO:\\worst-group \emph{loss}};
-  \node[ev,above] at (9.3,0.35) {\textbf{Agarwal \& Zhang}\\minimax \emph{regret}\\(MRO); \textbf{Guo} '23 inference};
-  \node[ev,below,text=tgtred] at (11.4,-0.55) {\textbf{Wang, Bühlmann, Guo}\\\textbf{DRoL}: reward-DRO with\\unlabelled target, any ML};
-  \node[ev,above] at (13.1,0.35) {\textbf{Kim et al.}\\extension to\\classification};
-\end{tikzpicture}
-
-\vspace{0.4em}
-\small Three design choices separate these works:
-\textbf{(i)} what is \emph{uncertain} (groups, mixtures, $X$-shift?),
-\textbf{(ii)} what is \emph{optimised} (loss, regret, reward),
-\textbf{(iii)} which \emph{model class} (linear vs.\ black-box).
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{A story: two hospitals and a clinic without labels}
-\begin{columns}[c]
-\column{0.50\textwidth}
-\centering
-\begin{tikzpicture}[x=1.7cm,y=0.48cm]
-  \fill[tgtred!12] (-1.1,-3.3-2.4) -- (1.1,3.3-2.4) -- (1.1,3.3+2.4) -- (-1.1,-3.3+2.4) -- cycle;
-  \fill[srcgreen!30] (-1.1,-1.1-0.35) -- (1.1,1.1-0.35) -- (1.1,1.1+0.35) -- (-1.1,-1.1+0.35) -- cycle;
-  \draw[->,gray] (-1.25,0) -- (1.3,0) node[right,font=\scriptsize]{$x$};
-  \draw[->,gray] (0,-5.2) -- (0,5.3) node[above,font=\scriptsize]{$y$};
-  \draw[very thick,tgtred] (-1.1,-3.3) -- (1.1,3.3) node[right,font=\scriptsize,align=left]{B: $y=3x$\\very noisy};
-  \draw[very thick,srcgreen!70!black] (-1.1,-1.1) -- (1.1,1.1) node[right,font=\scriptsize,align=left]{A: $y=x$\\clean};
-\end{tikzpicture}
-
-{\tiny bands show noise (not to scale): var.\ $0.1$ vs.\ $100$}
-
-\column{0.47\textwidth}
-\begin{itemize}\small
-  \item \textbf{Hospital A}: small, clean signal, slope $1$.
-  \item \textbf{Hospital B}: strong signal, slope $3$, but very noisy measurements.
-  \item \textbf{A new clinic} has patients ($x$) but no outcomes yet. Its truth could be anything
-        \emph{between} A and B: slope $\mu\in[1,3]$.
-  \item We must ship one rule $f(x)=\beta x$ now.
-\end{itemize}
-
-\vspace{0.4em}
-\begin{tikzpicture}
-  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=6pt,text width=0.9\textwidth,align=center,font=\small]
-  {Which slope $\beta$ is \textbf{safe} for the clinic?};
-\end{tikzpicture}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{Three yardsticks for ``safe''}
-\centering
-\begin{tikzpicture}[x=2.4cm]
-  \fill[ethblue!15] (1,-0.12) rectangle (3,0.12);
-  \draw[->,gray,thick] (-0.3,0) -- (3.6,0) node[right,font=\scriptsize]{slope $\beta$};
-  \foreach \v in {0,1,2,3} \draw[gray] (\v,-0.08) -- (\v,0.08) node[above=1pt,font=\tiny]{\v};
-  \node[font=\tiny,ethblue] at (2,-0.32) {possible truths $\mu$};
-  \node[font=\tiny,gray] at (0,-0.32) {say nothing};
-  \fill[tgtred] (3,0) circle (3pt);  \node[tgtred,font=\scriptsize\bfseries] at (3,0.8) {error};
-  \fill[srcgreen!70!black] (2,0) circle (3pt); \node[srcgreen!70!black,font=\scriptsize\bfseries] at (2,0.8) {regret};
-  \fill[ethblue] (1,0) circle (3pt); \node[ethblue,font=\scriptsize\bfseries] at (1,0.8) {gain (DRoL)};
-\end{tikzpicture}
-
-\vspace{0.2em}
-\begin{columns}[T]
-\column{0.40\textwidth}
-\footnotesize
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}cccc@{}}
+{\small Motivation: handle uncertainty under distribution shift}\\[2pt]
+\scriptsize
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.40\textwidth}@{}}
 \toprule
-$\beta$ & worst error & worst regret & worst gain \\
+\textbf{Previous work} & \textbf{Main contribution} & \textbf{Caveat}\\
 \midrule
-3 & \textbf{100} & 4 & $-3$ \\
-2 & 101 & \textbf{1} & 0 \\
-1 & 104 & 4 & \textbf{1} \\
+\pw{1}{Mansour et al.\ (2008)}{Mixture-of-sources domain adaptation}{Relies on assumptions about the target mixture}\\
+\pw{2}{Meinshausen \& Bühlmann (2015)}{Maximin effects}{Can remove heterogeneous but useful signals}\\
+\pw{3}{Bühlmann \& Meinshausen (2016)}{Magging: robust model aggregation}{Population geometry is similar to DRoL}\\
+\pw{4}{Sagawa et al.\ (2020)}{Worst-group optimization}{Standard Group DRO does not use target covariates}\\
+\pw{5}{Agarwal \& Zhang (2022)}{Minimax regret}{General convex mixture problems can be intractable}\\
+\pw{6}{\alt<8>{\textcolor{todoorange}{\textbf{Wang et al.\ (2025)}}}{Wang et al.\ (2025)}}%
+      {\alt<8>{\textcolor{todoorange}{\textbf{Reward-based DRoL}}}{Reward-based DRoL}}%
+      {\alt<8>{\textcolor{todoorange}{\textbf{Can produce excessively conservative predictors}}}{Can produce excessively conservative predictors}}\\
+\pw{7}{Xiong et al.\ (2026)}{Target-guided robust transfer (GART)}{Improvements depend on transferability and statistical assumptions}\\
 \bottomrule
 \end{tabular}
-
-\vspace{0.3em}
-{\scriptsize Each rule wins on its own yardstick (bold).}
-
-\column{0.56\textwidth}
-\small
-\textcolor{tgtred}{\textbf{Error}} $=$ miss$^2$ $+$ noise. The adversary's weapon is noise: it always
-sends hospital B, so $\beta=3$.\\[3pt]
-\textcolor{srcgreen!70!black}{\textbf{Regret}} $=$ error $-$ error of the \emph{best rule for that clinic}.
-Noise cancels; minimise the largest miss: middle of the range, $\beta=2$.\\[3pt]
-\textcolor{ethblue}{\textbf{Gain}} $=$ error of ``0'' $-$ error. Noise cancels; the adversary can only
-shrink the true slope: $\beta=1$, the part \emph{every} hospital agrees on.
-\end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Plot twist: the hospitals disagree}
+% ---------------------------------------------------------------------------- 3
+\begin{frame}{Uncertainty set}
 \begin{columns}[c]
-\column{0.50\textwidth}
+\column{0.36\textwidth}
 \centering
-\begin{tikzpicture}[x=1.5cm]
-  \fill[ethblue!15] (-2,-0.12) rectangle (2,0.12);
-  \draw[->,gray,thick] (-2.6,0) -- (2.7,0) node[right,font=\scriptsize]{$\beta$};
-  \foreach \v in {-2,-1,0,1,2} \draw[gray] (\v,-0.08) -- (\v,0.08) node[above=1pt,font=\tiny]{\v};
-  \node[font=\scriptsize,srcgreen!70!black] at (2,-0.45) {A: $2x$};
-  \node[font=\scriptsize,tgtred] at (-2,-0.45) {B: $-2x$};
-  \fill[ethblue] (0,0) circle (3pt); \node[ethblue,font=\scriptsize\bfseries] at (0,0.6) {DRoL: $\beta=0$};
-\end{tikzpicture}
-
-\vspace{0.8em}
-\begin{itemize}\small
-  \item Possible truths now include $\mu=0$.
-  \item Any $\beta\neq0$ can be punished by the hospital with the opposite sign.
-  \item DRoL says nothing: \alert{it removes effects the sources disagree on}.
-  \item Regret picks the middle of the range. Here that is also $0$, but with slopes $4$ and $0$
-        regret keeps half ($\beta=2$) while DRoL drops it ($\beta=0$).
-\end{itemize}
-
-\column{0.46\textwidth}
-\begin{tikzpicture}
-  \node[draw=todoorange,thick,rounded corners,fill=todoorange!8,inner sep=7pt,text width=0.92\textwidth,font=\small]
-  {\textbf{Good}: no spurious, sign-flipping effects.\\[4pt]
-   \textbf{Bad}: if the clinic is really $90\%$ like A (true slope $1.6$), DRoL still says $0$,
-   and no amount of \emph{unlabelled} patients can change that.\\[4pt]
-   \textbf{$\Rightarrow$ our question}: a few labelled patients from the clinic should tell us
-   where $\mu$ lies.};
-\end{tikzpicture}
+\uncover<4->{\cfig{16}{36.0 136.8 550.8 327.6}{\linewidth}}
+\column{0.62\textwidth}
+\centering
+\[T_{Y|X}=\sum_{l=1}^L q_l\,P^{(l)}_{Y|X}\]
+{\small plausible target conditional distributions}
+\uncover<2->{
+\[\mathcal C(Q_X,H)=\Big\{\Big(Q_X,\ \sum_{l=1}^L q_l\,P^{(l)}_{Y|X}\Big):\ q\in H\Big\}\]
+{\small uncertainty set}}
+\uncover<3->{
+\[H=\Delta^L=\Big\{q\in\mathbb R^L:\ q_l\ge0,\ \sum_{l=1}^L q_l=1\Big\}\]
+{\small probability simplex without prior information}}
 \end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Why squared loss makes the story work}
-\begin{columns}[c]
-\column{0.50\textwidth}
+% ---------------------------------------------------------------------------- 4
+\begin{frame}{Reward function}
 \centering
-\begin{tikzpicture}[x=0.72cm,y=0.75cm]
-  \node[font=\scriptsize,anchor=east] at (-0.2,2.4) {error of ``0''};
-  \fill[gray!35] (0,2.0) rectangle (3,2.8); \node[font=\scriptsize] at (1.5,2.4) {noise};
-  \fill[ethblue!40] (3,2.0) rectangle (7,2.8); \node[font=\scriptsize] at (5,2.4) {$\mu^2$};
-  \node[font=\scriptsize,anchor=east] at (-0.2,1.2) {error of $\beta$};
-  \fill[gray!35] (0,0.8) rectangle (3,1.6); \node[font=\scriptsize] at (1.5,1.2) {noise};
-  \fill[tgtred!35] (3,0.8) rectangle (4.3,1.6); \node[font=\tiny] at (3.65,1.2) {$(\mu{-}\beta)^2$};
-  \node[font=\scriptsize,anchor=east] at (-0.2,0) {error of best rule};
-  \fill[gray!35] (0,-0.4) rectangle (3,0.4); \node[font=\scriptsize] at (1.5,0) {noise};
-  \draw[dashed,gray] (3,-0.6) -- (3,3.0);
-  \draw[decorate,decoration={brace,amplitude=4pt}] (4.3,2.95) -- (7,2.95)
-       node[midway,above=5pt,font=\scriptsize,ethblue]{gain};
-  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (3,0.65) -- (4.3,0.65)
-       node[midway,below=5pt,font=\scriptsize,srcgreen!70!black]{regret};
-\end{tikzpicture}
-
-\vspace{0.3em}
-{\scriptsize Gain compares with ``0'', regret with the best rule; the noise block cancels in both.}
-
-\column{0.47\textwidth}
-\begin{enumerate}\small
-  \item \textbf{Pythagoras.} With squared loss, error $=$ noise $+$ distance to the true mean.
-        Gain and regret both subtract two errors with the same noise, so noise disappears exactly.
-  \item \textbf{Quadratic gain.} Against any fixed mixture, the best rule is that mixture's mean.
-        The game becomes: \emph{find the point of the sources' hull closest to $0$}, a QP over $L$ weights.
-\end{enumerate}
-\vspace{0.3em}
-{\scriptsize Noise cancellation also holds for log-loss and other Bregman losses; the ``closest to $0$''
-geometry is specific to squared loss.}
-\end{columns}
+\[\mathcal R_T(f)=\E_T\big[Y^2-(Y-f(X))^2\big]\]
+{\small reward is defined relative to predicting zero}
+\[f_T(X)=\E_T[Y\mid X]\]
+\vspace{0.6em}
+\uncover<2->{
+\[\boxed{\ \mathcal R_T(f)=2\langle f_T,f\rangle-\|f\|_2^2\ }\qquad
+  \langle g,h\rangle=\E_{Q_X}[g(X)h(X)]\]
+{\small irreducible noise cancels when subtracting prediction errors}}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Risk vs.\ regret: the same distance plus one extra term}
-\small
+% ---------------------------------------------------------------------------- 5
+\begin{frame}{Hospital example}
+Two hospitals (A and B) such that
 \[
-\underbrace{\E_q\big[(Y-f(X))^2\big]}_{\text{risk}}
-=\underbrace{\|f-f_q\|_{\Q}^2}_{\text{regret}}
-+\underbrace{\textstyle\sum_l q_l\|f^{(l)}-f_q\|_{\Q}^2+\sum_l q_l\sigma_l^2}_{\text{Bayes risk }B(q)\text{: spread $+$ noise}}
+Y_A=X+\varepsilon_A,\ \ \mathrm{Var}(\varepsilon_A)=0.1\qquad\qquad
+Y_B=3X+\varepsilon_B,\ \ \mathrm{Var}(\varepsilon_B)=100
 \]
 \vspace{-0.4em}
-\begin{columns}[T]
-\column{0.30\textwidth}
-\textbf{Similar}
-\begin{itemize}\footnotesize
-  \item Your rule enters only through the distance $\|f-f_q\|^2$.
-  \item Both are convex in $f$.
-  \item Full simplex $+$ equal noise: both adversaries pick a single source, so the solutions coincide.
+\centering
+\cfig{20}{252.0 154.8 241.2 259.2}{0.5\textwidth}
+
+\raggedright
+\uncover<2->{Assume $\E[X^2]=1$ and consider the prediction model $f_\beta(x)=\beta x$.}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 6
+\begin{frame}{Hospital example}
+\begin{itemize}
+  \item<1-> Minimax squared error: $\displaystyle\min_\beta\max\big\{(1-\beta)^2+0.1,\ (3-\beta)^2+100\big\}$
+        \[\beta_{\text{risk}}=3\]
+  \item<2-> Minimax regret: $\displaystyle\min_\beta\max\big\{(1-\beta)^2,\ (3-\beta)^2\big\}$
+        \[\beta_{\text{regret}}=2\]
+  \item<3-> Maximin reward (DRoL): $\displaystyle\max_\beta\min\big\{2\beta-\beta^2,\ 6\beta-\beta^2\big\}$
+        \[\beta_{\text{DRoL}}=1\]
 \end{itemize}
-\column{0.66\textwidth}
-\textbf{Different}\\[2pt]
-\scriptsize
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}P{0.22\linewidth}P{0.37\linewidth}P{0.37\linewidth}@{}}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 7
+\begin{frame}{Hospital example}
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lccc@{}}
 \toprule
-& \textcolor{tgtred}{\textbf{risk}} & \textcolor{srcgreen!70!black}{\textbf{regret}} \\
+Prediction slope $\beta$ & Worst risk & Worst regret & Worst reward\\
 \midrule
-adversary chases & \emph{hard} targets: noisy sources, mixtures of disagreeing sources & targets far from your $f$ \\
-solution & mean of the mixture with the largest Bayes risk (saddle point) & centre of the smallest ball around all $f_q$ \\
-computation & convex QP for any convex $\mathcal H$ & NP-hard in general; easy for few vertices or a ball \\
-needs & $\sigma_l^2$ on \emph{target} $X$ (density ratios) & only source fits and $\Gamma$ \\
+1 (DRoL)   & 104 & 4 & \textbf{1}\\
+2 (regret) & 101 & \textbf{1} & 0\\
+3 (risk)   & \textbf{100} & 4 & $-3$\\
 \bottomrule
 \end{tabular}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{DRoL in one picture}
-\begin{columns}[c]
-\column{0.50\textwidth}
-\centering
-\begin{tikzpicture}[scale=1.25,>={Stealth[length=2.2mm]}]
-  \coordinate (O)  at (0,0);
-  \coordinate (f1) at (0.5,2.2);
-  \coordinate (f2) at (3.2,2.8);
-  \coordinate (f3) at (2.8,0.6);
-  \coordinate (fs) at (1.194,1.717);
-  \fill[ethblue!12,draw=ethblue,thick] (f1)--(f2)--(f3)--cycle;
-  \foreach \p/\n/\pos in {f1/{$f^{(1)}$}/above left,f2/{$f^{(2)}$}/above right,f3/{$f^{(3)}$}/below right}
-     {\fill[srcgreen] (\p) circle (1.6pt); \node[\pos,font=\small] at (\p){\n};}
-  \fill (O) circle (1.4pt) node[below left,font=\small]{$0$};
-  \draw[dashed,gray] (O)--(fs);
-  \fill[tgtred] (fs) circle (2pt);
-  \node[tgtred,font=\small,align=center] at (1.75,1.25) {$f^*$};
-  \draw[gray!70,->] (2.0,3.3) node[above,font=\scriptsize,black]{all mixtures of source models} -- (1.9,2.4);
-\end{tikzpicture}
-
-{\scriptsize geometry in $L^2(\Q_X)$, i.e.\ distances measured on \emph{target} covariates}
-
-\column{0.47\textwidth}
-\begin{itemize}
-  \item Adversary picks the target's $Y|X$ as any \textbf{mixture of source conditionals};
-        $X$ stays the target's.
-  \item Best response: the hull point \alert{closest to the origin}, i.e.\ a weighted
-        average $\sum_l q_l^* f^{(l)}$ of per-site models.
-  \item Weights solve a small QP on the Gram matrix $\Gamma_{kl}=\E_{\Q}[f^{(k)}f^{(l)}]$;
-        they are interpretable and can be sparse (here $q_2^*=0$).
-\end{itemize}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{Two consequences of projecting onto the origin}
-\begin{columns}[T]
-\column{0.49\textwidth}
-\centering
-\textbf{Side information shrinks the set}\\[4pt]
-\begin{tikzpicture}[scale=0.95,>={Stealth[length=2mm]}]
-  \draw[->,gray] (-0.2,0) -- (4.1,0) node[below left,font=\tiny]{component 1};
-  \draw[->,gray] (0,-0.2) -- (0,3.4) node[above right,font=\tiny,xshift=-4pt]{component 2};
-  \coordinate (a) at (1.2,2.6); \coordinate (b) at (2.8,3.0); \coordinate (c) at (3.6,1.8);
-  \coordinate (d) at (2.4,0.4); \coordinate (e) at (0.6,1.6);
-  \fill[ethblue!10,draw=ethblue,thick] (a)--(b)--(c)--(d)--(e)--cycle;
-  \fill[todoorange!25,draw=todoorange,thick] (2.0,2.2)--(3.0,2.5)--(3.1,1.6)--(2.3,1.4)--cycle;
-  \foreach \p in {a,b,c,d,e} \fill[srcgreen] (\p) circle (1.8pt);
-  \fill (0,0) circle (1.5pt) node[below left,font=\scriptsize]{$0$};
-  \draw[dashed,ethblue] (0,0) -- (0.923,1.385);
-  \fill[ethblue] (0.923,1.385) circle (2.2pt) node[left=2pt,font=\scriptsize]{$f^*$};
-  \draw[dashed,todoorange!90!black] (0,0) -- (2.3,1.4);
-  \fill[todoorange!90!black] (2.3,1.4) circle (2.2pt) node[below right=0pt,font=\scriptsize]{$f^*_{\mathcal H}$};
-  \node[font=\tiny,ethblue] at (3.55,2.75) {$\Delta^L$};
-  \node[font=\tiny,todoorange!90!black] at (2.6,2.05) {$\mathcal H$};
-\end{tikzpicture}
-
-\vspace{2pt}
-{\footnotesize Full simplex: the adversary can push towards $0$.
-A smaller set $\mathcal H$ (prior, covariate matching, \alert{target labels}) keeps
-$f^*_{\mathcal H}$ away from $0$, closer to the real signal.}
-
-\column{0.49\textwidth}
-\centering
-\textbf{Heterogeneous effects are removed}\\[4pt]
-\begin{tikzpicture}[scale=0.95,>={Stealth[length=2mm]}]
-  \draw[->,gray] (-0.2,0) -- (4.4,0) node[below left,font=\tiny]{shared $f_1$};
-  \draw[->,gray] (0,-1.9) -- (0,1.9) node[above right,font=\tiny,xshift=-4pt]{sign-flipping $f_2$};
-  \draw[ethblue!40,line width=4pt] (2.2,-1.5) -- (2.2,1.4);
-  \foreach \y in {1.4,0.8,-0.4,-1.0,-1.5} \fill[srcgreen] (2.2,\y) circle (1.8pt);
-  \fill (0,0) circle (1.5pt) node[below left,font=\scriptsize]{$0$};
-  \draw[dashed,ethblue] (0,0) -- (2.2,0);
-  \fill[ethblue] (2.2,0) circle (2.2pt) node[above right=1pt and 3pt,font=\scriptsize,fill=white,inner sep=1pt]{$f^*=(f_1,0)$};
-\end{tikzpicture}
-
-\vspace{2pt}
-{\footnotesize All sources share $f_1$; $f_2$ changes sign across sources. The hull crosses
-$f_2=0$, so $f^*$ keeps $f_1$ and sets $f_2$ to $0$.
-\textbf{Our toy example} is this picture with no shared part: $f^*=0$.}
-\end{columns}
-
-\vspace{2pt}
-{\tiny Redrawn after Fig.~2 of Wang, Bühlmann \& Guo ($p=2$, $L=5$, additive source models); coordinates are illustrative.}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{From population to data: the estimation pipeline}
-\centering
-\begin{tikzpicture}[node distance=4mm,
-   st/.style={draw,rounded corners,fill=softgray,minimum height=11mm,text width=22mm,align=center,font=\scriptsize},
-   >={Stealth[length=2.3mm]}]
-  \node[st] (a) {\textbf{1. Fit per source}\\any learner\\(RF, XGBoost, NN)};
-  \node[st,right=of a] (b) {\textbf{2. Evaluate on target $X$}\\plug-in Gram matrix $\widetilde\Gamma$};
-  \node[st,right=of b,fill=todoorange!12,draw=todoorange] (c) {\textbf{3. Bias-correct}\\sample split +\\density ratios};
-  \node[st,right=of c] (d) {\textbf{4. Solve QP}\\weights $\widehat q$\\on the simplex};
-  \node[st,right=of d,fill=ethblue!12,draw=ethblue] (e) {\textbf{5. Aggregate}\\$\widehat f=\sum_l\widehat q_l\widehat f^{(l)}$};
-  \foreach \u/\v in {a/b,b/c,c/d,d/e} \draw[->,thick] (\u)--(\v);
-\end{tikzpicture}
 
 \vspace{0.8em}
-\begin{columns}[T]
-\column{0.47\textwidth}
-\textbf{Why step 3?}\\[2pt]\small
-Errors of the fitted models enter $\widetilde\Gamma$ at \emph{first order}. A held-out
-half of each source, reweighted to the target, estimates and removes that bias.
-\column{0.47\textwidth}
-\textbf{What the rates say (in words)}\\[2pt]\small
-Error of $\widehat f$ $\approx$ error of the source fits
-$+$ a correction term that is \alert{one order smaller} after bias correction
-$+$ a $1/\sqrt N$ target-sample term. Scales polynomially in the signal size $M$.
+\uncover<2->{\cfig{26}{165.6 136.8 162.0 293.0}{0.72\textwidth}}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 8
+\begin{frame}{Theorem 2.1}
+\begin{columns}[c]
+\column{0.56\textwidth}
+\centering
+\[f^*_H=\arg\max_{f\in\mathcal F}\ \min_{T\in\mathcal C(Q_X,H)}\mathcal R_T(f)\]
+{\small robust model definition}
+\uncover<2->{
+\[\boxed{\ f^*_H=\sum_{l=1}^L q^*_l f^{(l)}\ }\quad\text{where}\quad
+  \boxed{\ q^*=\arg\min_{q\in H}q^\top\Gamma q\ }\]
+\[\Gamma_{kl}=\E_{Q_X}\big[f^{(k)}(X)f^{(l)}(X)\big]\]}
+\column{0.42\textwidth}
+\centering
+\uncover<3->{\cfig{29}{493.2 193.7 25.2 227.5}{\linewidth}}
 \end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Reviewer view: what DRoL gets right}
-\begin{columns}[T]
-\column{0.48\textwidth}
-\textbf{Strengths}
-\begin{itemize}\small
-  \item \alert{Model-agnostic}: any ML learner + a tiny QP.
-  \item Explains a real failure of GroupDRO under unequal noise.
-  \item Finite-sample rates for black-box learners via one generic ``source-fit rate''.
-  \item Interpretable source weights; priors enter as a smaller weight set.
-  \item Best worst-case reward vs.\ ERM, importance weighting, GroupDRO (simulations;
-        Beijing PM2.5 in all but one year--season).
-\end{itemize}
-\column{0.48\textwidth}
-\textbf{Is it incremental?}
-\begin{itemize}\small
-  \item Identification (``weighted average, weights from a QP'') is close to
-        \emph{magging} (2016); the change is measuring geometry on \alert{target} $X$.
-  \item Genuinely new: the unlabelled-target formulation, the bias-corrected
-        estimator and its rates for general learners.
-  \item Verdict to discuss with supervisor: \emph{solid extension, modest conceptual novelty
-        at population level}.
-\end{itemize}
+% ---------------------------------------------------------------------------- 10
+\newcommand{\algstep}[5]{%
+  \uncover<#1->{\node[draw=#4,thick,rounded corners=3pt,fill=#4!15,minimum size=8mm,font=\bfseries] (n#1) at (0,#2) {#1};
+  \node[anchor=west,align=left,font=\small] at (0.8,#2) {\textbf{#3}\\#5};}}
+\begin{frame}{Proposed algorithm}
+\centering
+\begin{tikzpicture}[>={Stealth[length=2mm]}]
+  \algstep{1}{2.4}{Fit source models}{ethblue}{Random forests, boosting, neural networks}
+  \algstep{2}{1.2}{Estimate Gram matrix}{ethblue}{Evaluate source predictions on target $X$}
+  \algstep{3}{0}{Bias correction}{todoorange}{Sample splitting, residuals, density ratios}
+  \algstep{4}{-1.2}{Solve quadratic program}{ethblue}{Estimate aggregation weights}
+  \algstep{5}{-2.4}{Aggregate}{ethblue}{Construct the final robust predictor}
+  \uncover<2->{\draw[->,ethblue] (n1) -- (n2);} \uncover<3->{\draw[->,ethblue] (n2) -- (n3);}
+  \uncover<4->{\draw[->,ethblue] (n3) -- (n4);} \uncover<5->{\draw[->,ethblue] (n4) -- (n5);}
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 11
+\begin{frame}{Estimation and bias correction}
+\centering
+\[\widetilde\Gamma_{kl}=\frac1N\sum_{j=1}^N\widehat f^{(k)}\big(X^Q_j\big)\,\widehat f^{(l)}\big(X^Q_j\big)\]
+{\small natural estimator of $\Gamma$}
+\uncover<2->{
+\[\widehat\Gamma_{kl}=\widetilde\Gamma_{kl}-\widehat D_{kl}-\widehat D_{lk}\]
+{\small bias correction}}
+
+\vspace{0.6em}
+\begin{columns}[c]
+\column{0.32\textwidth}\centering
+\uncover<3->{$\displaystyle\omega^{(l)}(x)=\frac{dQ_X(x)}{dP^{(l)}_X(x)}$\\[3pt]{\small with covariate shift}}
+\column{0.32\textwidth}\centering
+\uncover<4->{$\displaystyle\widehat q=\arg\min_{q\in H}q^\top\widehat\Gamma q$}
+\column{0.32\textwidth}\centering
+\uncover<4->{$\displaystyle\boxed{\ \widehat f_H=\sum_{l=1}^L\widehat q_l\,\widehat f^{(l)}\ }$}
 \end{columns}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Reviewer view: caveats and possible overclaims}
-\footnotesize
-\renewcommand{\arraystretch}{1.12}
-\begin{tabular}{@{}P{0.27\textwidth}P{0.66\textwidth}@{}}
+% ---------------------------------------------------------------------------- 12
+\newcommand{\thmfourone}{\[\boxed{\ \big\|\widetilde f_H-f^*_H\big\|_{\ell_2(Q)}\ \lesssim\ \delta_n+tM\min\Big\{\delta_n^2+\frac{M^2}{\sqrt N}+M\delta_n,\ \rho_H\Big\}\ }\]}
+\begin{frame}{Theorem 4.1}
+\thmfourone
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}ll@{}}
 \toprule
-\textbf{Issue} & \textbf{Why it matters} \\
+Symbol & Interpretation\\
 \midrule
-Bounded density ratios & Bias correction needs $\omega^{(l)}\in[c_1,c_2]$, exactly what fails under the
-\emph{strong} covariate shift that motivates the paper. \\
-$\lambda_{\min}(\Gamma)>0$ & Similar sources make $\Gamma$ ill-conditioned; the effect on the weights is not quantified. \\
-Choice of ``null'' model & Reward is relative to predicting $0$; shifting $Y$ by a constant can change $f^*$
-(only equivariant for centred $Y$). \emph{To verify.} \\
-Privacy framing & ``Only models are shared'', yet target covariates are sent to each source for density ratios. \\
+$n=\min_l n_l$ & Smallest source sample size\\
+$N$ & Target covariate sample size\\
+$\delta_n$ & Source model estimation error\\
+$M$ & Scale of source models\\
+$\rho_H$ & Diameter of the uncertainty weight set\\
+$\Gamma$ & Population Gram matrix\\
 \bottomrule
 \end{tabular}
 \end{frame}
 
-% ----------------------------------------------------------------------------
-\begin{frame}{Checking the proofs with LLMs}
-\small Course requirement: use LLMs to check proofs/code, then verify every raised issue yourselves.
+% ---------------------------------------------------------------------------- 13
+\begin{frame}{Theorem 4.1}
+\thmfourone
+\small
+\textbf{Assumption 1.} The number of source domains $L$ is finite; the matrix $\Gamma$ is positive definite,
+$\lambda_{\min}(\Gamma)>0$; and for some constant $\sigma_\varepsilon^2>0$,
+\[\max_{l\in[L]}\ \max_{i\in[n_l]}\ \E\Big[\big(\varepsilon_i^{(l)}\big)^2\ \Big|\ X_i^{(l)}\Big]\le\sigma_\varepsilon^2.\]
+\textbf{Assumption 2.} With probability larger than $1-\tau_n$, with $\tau_n\to0$, there is a positive sequence $\delta_n$ such that
+\[\max_{l\in[L]}\ \max\Big\{\big\|\widehat f^{(l)}-f^{(l)}\big\|_{\ell_2(Q)},\ \big\|\widehat f^{(l)}-f^{(l)}\big\|_{\ell_4(Q)}\Big\}\le\delta_n.\]
+\end{frame}
 
-\vspace{0.4em}
-\renewcommand{\arraystretch}{1.3}
-\begin{tabular}{@{}P{0.20\textwidth}P{0.36\textwidth}P{0.17\textwidth}P{0.17\textwidth}@{}}
-\toprule
-\textbf{Result} & \textbf{Issue raised by LLM} & \textbf{Real?} & \textbf{Severity} \\
-\midrule
-Thm.~2.1 (identif.) & \emph{e.g.\ minimax swap needs compactness of $\mathcal F$?} & \emph{yes / no} & \emph{minor / major} \\
-Thm.~4.2 (bias corr.) & \emph{\dots} & & \\
-Code (DRoL repo) & \emph{\dots} & & \\
-\bottomrule
+% ---------------------------------------------------------------------------- 14
+\begin{frame}{Theorem 4.1}
+\thmfourone
+\centering
+The probability guarantee is greater than $1-\dfrac1{t^2}-\tau_n$, \ $t>1$.
+
+\vspace{0.6em}
+\uncover<2->{Under additional simplifying conditions
+\[\boxed{\ \big\|\widetilde f_H-f^*_H\big\|_{\ell_2(Q)}\ \lesssim\ \textcolor{srcgreen}{\delta_n}+\textcolor{ethblue}{M^2\delta_n}+\textcolor{todoorange}{\frac{M^3}{\sqrt N}}\ }\]}
+\raggedright
+\begin{itemize}\small
+  \item<3-> \textcolor{srcgreen}{$\delta_n$}: error from fitting source models
+  \item<4-> \textcolor{ethblue}{$M^2\delta_n$}: error from estimating aggregation weights
+  \item<5-> \textcolor{todoorange}{$M^3/\sqrt N$}: error from estimating target expectations
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 15
+\begin{frame}{Theorem 4.2}
+\centering
+\[\boxed{\ \big\|\widehat f_H-f^*_H\big\|_{\ell_2(Q)}\ \lesssim\ \delta_n+M^2\delta_n\,(r_n+\eta_\omega)+\frac{M^3}{\sqrt N}\ }\]
+{\small simplified bound for the bias-corrected estimator}
+
+\vspace{1em}
+where
+\[r_n=\frac1{\sqrt{n\wedge N}}+\frac{\delta_n}M+\frac1{\delta_n\sqrt n}\]
+and $\eta_\omega$ is the density ratio estimation error.
+\end{frame}
+
+% ---------------------------------------------------------------------------- 16
+\begin{frame}{Beijing PM2.5 air pollution dataset}
+\centering
+\cfig{46}{72.0 165.6 86.4 158.4}{0.82\textwidth}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 17
+\begin{frame}{Critical review}
+\begin{itemize}
+  \item Uncertainty-set specification
+  \item Covariate overlap
+  \item Gram matrix conditioning
+  \item Conservatism
+\end{itemize}
+\end{frame}
+
+\section{Open problem: what if a few target labels exist?}
+
+% ---------------------------------------------------------------------------- 18
+\begin{frame}{Open problem}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}m{0.28\textwidth}m{0.68\textwidth}@{}}
+Example: & $f^{(1)}(x)=x,\quad f^{(2)}(x)=-x$\\
+ & $\Pr(X=1)=\Pr(X=-1)=\tfrac12$\\
+\uncover<2->{Gram matrix} & \uncover<2->{$\Gamma=\begin{pmatrix}1&-1\\-1&1\end{pmatrix}$}\\
+\uncover<2->{Aggregation weights} & \uncover<2->{$q=(\theta,1-\theta)$}\\
+\uncover<2->{then} & \uncover<2->{$q^\top\Gamma q=(2\theta-1)^2$}\\
 \end{tabular}
 
 \vspace{0.6em}
-\todobox{run the checks, keep only issues you verified by hand, and report LLM mistakes as well (needed for the report appendix).}
+\uncover<3->{Minimum at $\theta^*=\tfrac12$, so \ $\boxed{\,f^*(x)=0\,}$}
 \end{frame}
 
-% ============================================================================
-\section{Open problem: what if a few target labels exist?}
-% ============================================================================
+% ---------------------------------------------------------------------------- 19
+\begin{frame}{Open problem}
+Unbalanced actual target with true target distribution
+\[Q_{Y|X}=0.9\,P^{(1)}_{Y|X}+0.1\,P^{(2)}_{Y|X}\]
+\uncover<2->{Conditional mean:\quad $f_Q(x)=0.9x-0.1x=0.8x$}
 
-\begin{frame}{When DRoL returns zero}
-\begin{columns}[c]
-\column{0.50\textwidth}
+\vspace{0.5em}
+\uncover<3->{Target excess prediction risk of DRoL:
+\[\E_{Q_X}\Big[\big(f^*(X)-f_Q(X)\big)^2\Big]=0.8^2\,\E[X^2]=\boxed{0.64}\]}
 \centering
-\begin{tikzpicture}[x=1cm,y=1cm,>={Stealth[length=2.2mm]}]
-  \draw[ethblue,line width=3pt,opacity=0.25] (-2.3,0) -- (2.3,0);
-  \fill[srcgreen] (2.3,0) circle (3pt) node[right=3pt,font=\small]{$f^{(1)}\!=x$};
-  \fill[srcgreen] (-2.3,0) circle (3pt) node[left=3pt,font=\small]{$f^{(2)}\!=-x$};
-  \fill[ethblue] (0,0) circle (3pt) node[below=4pt,font=\small,ethblue]{DRoL: $f^*=0$};
-  \fill[tgtred] (1.84,0) circle (3pt) node[below=4pt,font=\small,tgtred,xshift=4pt]{target};
-  \draw[<->,thick,gray] (0,0.75) -- node[above,font=\scriptsize,black]{gap $=0.64$} (1.84,0.75);
-  \node[font=\scriptsize,gray,align=center] at (0,-1.4)
-     {hull of source models $=$ segment; the point nearest $0$ is $0$ itself};
-\end{tikzpicture}
+\uncover<4->{%
+\begin{tikzpicture}[x=3.2cm]
+  \draw[line width=4pt,ethblue!20,line cap=round] (-1,0) -- (1,0);
+  \foreach \x/\l in {-1/$-1$,-0.5/$-0.5$,0/$0$,0.5/$0.5$,1/$1$} \node[font=\scriptsize,below=5pt] at (\x,0) {\l};
+  \fill[srcgreen] (-1,0) circle (3pt) node[above=4pt,font=\scriptsize] {$-x$};
+  \fill[srcgreen] (1,0) circle (3pt) node[above=4pt,font=\scriptsize] {$x$};
+  \fill[ethblue] (0,0) circle (3pt); \node[ethblue,font=\scriptsize] at (0,-0.85) {DRoL};
+  \fill[tgtred] (0.8,0) circle (3pt); \node[tgtred,font=\scriptsize] at (0.8,-0.85) {Target};
+  \draw[|-|,gray] (0,0.35) -- node[above,font=\scriptsize,black] {slope gap $0.8$} (0.8,0.35);
+\end{tikzpicture}}
+\end{frame}
+
+% ---------------------------------------------------------------------------- 20
+\begin{frame}{Our follow-up question}
+Including a few target labels: $m$ labelled target observations.
 
 \vspace{0.4em}
-{\scriptsize $X=\pm1$ equally likely, $Y^{(1)}=X+\varepsilon$, $Y^{(2)}=-X+\varepsilon$,
-target $Y|X = 0.9\,\mathbf P^{(1)}+0.1\,\mathbf P^{(2)}$.}
+\uncover<2->{Estimate the target slope:\quad $\displaystyle\widehat a_m=\frac1m\sum_{i=1}^m X_i^QY_i^Q$}
 
-\column{0.46\textwidth}
-\begin{itemize}\small
-  \item The target \alert{is} inside DRoL's uncertainty class, yet DRoL predicts $0$.
-  \item Not a finite-sample effect: the gap of $0.64$ stays with infinite source data and
-        infinite target covariates.
-  \item Reason: every mixture has the \emph{same} $\Q_X$, so unlabelled target data cannot tell
-        them apart.
-  \item With only $m$ target labels, a simple estimate already reaches gap
-        $0.61/m$ ($=0.061$ at $m=10$).
-\end{itemize}
-\end{columns}
+\vspace{0.4em}
+\uncover<3->{With noise variance $\tfrac14$:\quad $\E[\widehat a_m]=0.8$\quad and\quad
+$\mathrm{Var}(XY)=\underbrace{1-0.8^2}_{0.36}+\underbrace{0.25}_{\text{noise}}=0.61$}
+
+\vspace{0.4em}
+\uncover<4->{Therefore,\qquad $\displaystyle\boxed{\ \E\big[(\widehat a_m-0.8)^2\big]=\frac{0.61}m\ }$}
+
+\vspace{0.6em}
+\uncover<5->{Then, with just $m=10$:\quad $\dfrac{0.61}{10}=0.061$ expected excess risk.}
 \end{frame}
 
-% ----------------------------------------------------------------------------
+% ---------------------------------------------------------------------------- 21
 \begin{frame}{Our follow-up question}
 \centering
-\begin{tikzpicture}
-  \node[draw=ethblue,very thick,rounded corners,fill=ethblue!6,inner sep=10pt,
-        text width=0.82\textwidth,align=center,font=\normalsize]
-  {Can a \textbf{few target labels} estimate the target reward well enough to remove DRoL's
-   conservatism, while \textbf{keeping calibrated worst-case protection} and beating
-   target-only learning when the sources transfer?};
+\begin{tikzpicture}[tri/.style={draw=ethblue,thick,fill=ethblue!8}]
+  \foreach \cx/\title/\cap in {0/No labels/Full simplex,4/Few labels/Restricted set,8/Many labels/Precise target info} {
+    \node[font=\bfseries\small] at (\cx,2.6) {\title};
+    \node[font=\small] at (\cx,-0.6) {\cap};
+  }
+  \filldraw[tri,fill=ethblue!22] (-1.2,0) -- (1.2,0) -- (0,2.2) -- cycle;
+  \fill[tgtred] (0.15,1.0) circle (3pt);
+  \filldraw[tri] (2.8,0) -- (5.2,0) -- (4,2.2) -- cycle;
+  \filldraw[draw=todoorange,thick,fill=todoorange!25] (3.55,1.65) -- (4.25,1.5) -- (4.75,0.55) -- (3.5,0.7) -- cycle;
+  \fill[tgtred] (4.15,1.0) circle (3pt);
+  \filldraw[tri] (6.8,0) -- (9.2,0) -- (8,2.2) -- cycle;
+  \filldraw[draw=todoorange,thick,fill=todoorange!25] (8.15,1.0) ellipse (0.22 and 0.3);
+  \fill[tgtred] (8.15,1.0) circle (3pt);
 \end{tikzpicture}
-
-\vspace{0.8em}
-\begin{columns}[T]
-\column{0.47\textwidth}
-\textbf{Why this is the right next question}
-\begin{itemize}\small
-  \item Labels are the \emph{only} information that separates the mixtures.
-  \item In practice a handful of labelled target cases is common (pilot study, audit).
-  \item DRoL's own Sec.~5.2 uses labels only as a heuristic prior, without guarantees.
-\end{itemize}
-\column{0.47\textwidth}
-\textbf{The two failure modes to avoid}
-\begin{itemize}\small
-  \item \emph{Trust labels fully}: overfits when $m$ is tiny.
-  \item \emph{Ignore labels}: DRoL's gap never shrinks.
-  \item Goal: a \alert{calibrated transition} from $m=0$ (DRoL) to $m\to\infty$ (target-optimal).
-\end{itemize}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{Is it new? Closest work}
-\scriptsize
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}P{0.20\textwidth}P{0.24\textwidth}P{0.24\textwidth}P{0.24\textwidth}@{}}
-\toprule
-& \textbf{How labels enter} & \textbf{Models} & \textbf{Guarantee} \\
-\midrule
-DRoL Sec.~5.2 & labels set a prior ball for the weights & any learner & none for the labelled variant \\
-GART / TransDRO \cit{Xiong, Guo, Cai} & keep mixtures whose target error is within $\tau$ & linear, high-dim & rate $\le$ target-only; faster if sources transfer \\
-GUARD \cit{Xiong, Guo, Cai, 2026} & labels + unlabelled $X$, cross-fitting, penalty $\lambda$ & linear update of a deployed model & asymptotic CI for a projected coefficient \\
-\textbf{Ours (planned)} & labels estimate the $L$ numbers of the \alert{reward functional} & any learner & \alert{finite-sample} certificate on target reward \\
-\bottomrule
-\end{tabular}
-
-\vspace{0.6em}
-\todobox{GUARD is very close. Read it fully and agree with your supervisor on the exact
-difference before the talk.}
 \end{frame}
 
 % ============================================================================
@@ -775,94 +576,82 @@ corners, then solves one small convex program.}
 
 % ----------------------------------------------------------------------------
 \begin{frame}{What we prove (exact source functions)}
-\small
 \begin{columns}[T]
-\column{0.49\textwidth}
-\textbf{Certificates} (on $E$, probability $\ge1-\alpha$)
-\begin{itemize}\footnotesize
-  \item reward rule: $\mathcal R_\Q(g_{\widehat q})\ \ge\ \widehat q^{\,\top}\Gamma\widehat q$
-  \item regret rule: $\|g_{\widehat p}-f_\Q\|^2\ \le\ \widehat r^{\,2}$ (squared radius of $\mathcal H_m$)
-  \item both numbers are computed from data
-\end{itemize}
-\textbf{Rates} for both rules
-\[
-\|\widehat f-f_\Q\|^2\le\min\Big\{4\bar w,\ \tfrac{4L\bar w^2}{\lambda}\Big\},\quad
-\bar w\asymp\sqrt{\tfrac{\log(L/\alpha)}{m}}
-\]
-{\footnotesize the second term if $\lambda_{\min}(\Gamma)\ge\lambda$; the first needs nothing on $\Gamma$.}
-
-\column{0.49\textwidth}
-\textbf{Assumptions}
-\begin{itemize}\footnotesize
-  \item the paper's own model, noise bound and scale $M$
-  \item \alert{not needed}: $\lambda_{\min}(\Gamma)>0$, bounded density ratios, boundedness of $Y$
-  \item added: $m$ labelled target points; for level 2 only, known bounds on $M,\sigma_\varepsilon$
-\end{itemize}
-\textbf{Why known bounds for level 2?}\\
-{\footnotesize With only ``finite variance'', no interval for a mean has guaranteed coverage at a fixed $m$
-(Bahadur--Savage). With constants only finite, as in the paper, level 1 still gives consistency, rates and
-asymptotic coverage.}
-\end{columns}
-\end{frame}
-
-% ----------------------------------------------------------------------------
-\begin{frame}{Comparison with DRoL: what is guaranteed, and what is not}
-\begin{columns}[T]
-\column{0.50\textwidth}
-\small
-On $E$, with DRoL's weights $q^{\mathrm D}$:
-\begin{enumerate}\footnotesize
-  \item \textbf{never certifies less:} $\widehat q^{\,\top}\Gamma\widehat q\ge q^{\mathrm D\top}\Gamma q^{\mathrm D}$
-  \item \textbf{worst possible error never larger:}
-        $\|g_{\widehat q}-f_\Q\|^2\le\|f_\Q\|^2-\widehat q^{\,\top}\Gamma\widehat q$
-  \item \textbf{actually better} when all DRoL weights are positive (then DRoL earns the same reward on every target)
-  \item \alert{can be worse} when a DRoL weight is $0$ (counterexample, right)
-\end{enumerate}
-
-\column{0.47\textwidth}
+\column{0.64\textwidth}
 \footnotesize
-\textbf{Counterexample} ($L=3$, truth $q^\circ=(0,0.2,0.8)$, box covers $b$):\\[3pt]
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}lccc@{}}
-\toprule
-& weights & guaranteed & actual \\
-\midrule
-DRoL & $(0.36,0.64,0)$ & $16.48$ & $\mathbf{22.96}$ \\
-reward rule & $(0.92,0,0.08)$ & $\mathbf{18.45}$ & $20.24$ \\
-\bottomrule
-\end{tabular}
+With probability at least $1-\alpha$ (the windows contain $b$):
 
 \vspace{0.4em}
-DRoL's point lies on an edge that happens to be near the truth; the plausible set excludes that edge.
-\end{columns}
-
-\vspace{0.6em}
 \begin{tikzpicture}
-  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=5pt,text width=0.93\textwidth,font=\footnotesize]
-  {\textbf{Claim for the talk:} we never guarantee less than DRoL and our worst error is never larger; when DRoL's
-   weights are all positive we beat it on every plausible target, but not always otherwise.};
+  \node[draw=todoorange,thick,rounded corners,fill=todoorange!7,text width=0.95\linewidth,inner sep=5pt] (r)
+  {\textbf{1. Certified reward} (reward rule)\\[2pt]
+   $\mathcal R_\Q(g_{\widehat q})\ \ge\ \widehat q^{\,\top}\Gamma\widehat q$\\[1pt]
+   {\scriptsize a number computed from data, and never below DRoL's guarantee}};
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,text width=0.95\linewidth,inner sep=5pt,below=2.5mm of r] (g)
+  {\textbf{2. Certified error} (regret rule)\\[2pt]
+   $\|g_{\widehat p}-f_\Q\|^2\ \le\ \widehat r^{\,2}$\\[1pt]
+   {\scriptsize $\widehat r$ is the radius of $\mathcal H_m$: how far we can be from the truth}};
+  \node[draw=gray,thick,rounded corners,fill=softgray,text width=0.95\linewidth,inner sep=5pt,below=2.5mm of g] (t)
+  {\textbf{3. Error goes to zero} (both rules)\\[2pt]
+   $\|\widehat f-f_\Q\|^2\le\min\Big\{4\bar w,\ \dfrac{4L\bar w^2}{\lambda}\Big\}$,\quad $\bar w\asymp\sqrt{\log(L/\alpha)/m}$\\[2pt]
+   {\scriptsize i.e.\ order $1/\sqrt m$ always, and $1/m$ when the sources are distinguishable
+   ($\lambda$: smallest positive eigenvalue of $\Gamma$). No method can beat order $1/m$.}};
 \end{tikzpicture}
+
+\column{0.33\textwidth}
+\footnotesize
+\textbf{Assumptions}
+\begin{itemize}
+  \item the paper's own model and constants
+  \item \alert{dropped}: invertible $\Gamma$, bounded density ratios, bounded $Y$
+  \item \textbf{added}: $m$ labelled target points
+\end{itemize}
+
+\vspace{0.3em}
+\textbf{Level 2} (valid at every $m$) also needs a known variance bound: with only ``finite variance'', no interval for a mean
+has guaranteed coverage at fixed $m$ (Bahadur--Savage).\\[3pt]
+\textbf{Level 1} needs nothing extra and holds as $m\to\infty$, like the paper.
+\end{columns}
 \end{frame}
 
 % ----------------------------------------------------------------------------
 \begin{frame}{In practice: fitted source models and an estimated $\Gamma$}
-\small
-Two things break: the target is no longer an exact mixture of the \emph{fitted} models (error $\delta_n$, the
-paper's Assumption 2), and $\widehat\Gamma\neq\Gamma$ (error $\varepsilon_N\sim1/\sqrt N$). Both are absorbed by
-widening the box:
-\[
-\widehat{\mathcal H}_m=\big\{q\in\Delta^L:\ |(\widehat\Gamma q)_l-\widehat b_l|\le w_l+\varepsilon_N+\delta_n\widehat B\big\},
-\qquad \widehat B=\big(\max_l\widehat\Gamma_{ll}+\varepsilon_N\big)^{1/2}.
-\]
-\textbf{Theorem (fully empirical estimator).} With probability at least $1-\alpha-\delta-\tau_n$:
-\begin{itemize}\footnotesize
-  \item the truth is in the set (no fallback);
-  \item reward rule: $\mathcal R_\Q(g_{\widetilde q})\ge\widetilde q^{\,\top}\widehat\Gamma\widetilde q-3\varepsilon_N-2\delta_n\big(\widetilde q^{\,\top}\widehat\Gamma\widetilde q+\varepsilon_N\big)^{1/2}$;
-  \item regret rule: $\|g_{\widetilde p}-f_\Q\|\le\sqrt{\widetilde r^{\,2}+4\varepsilon_N}+\delta_n$.
-\end{itemize}
+\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt}
+\begin{columns}[T]
+\column{0.49\textwidth}
 \footnotesize
-Guarantees are for the \emph{true} target. Only the $L^2$ model error enters the margin, and no density ratios are
-needed: the target labels replace the paper's bias correction.
+\textbf{The paper (DRoL): wants $\Gamma$ of the \emph{true} $f^{(l)}$, has fitted $\widehat f^{(l)}$}
+\begin{itemize}
+  \item plug-in on $N$ unlabelled target points:
+        $\widetilde\Gamma_{kl}=\frac1N\sum_j \widehat f^{(k)}(X_j)\widehat f^{(l)}(X_j)$,\\
+        biased because $\widehat f^{(l)}\neq f^{(l)}$
+  \item \textbf{bias correction}: $\widehat\Gamma_{kl}=\widetilde\Gamma_{kl}-\widehat D_{kl}-\widehat D_{lk}$, with
+        \[\widehat D_{kl}=\tfrac1{n_l}\textstyle\sum_i \widehat\omega^{(l)}(X_i)\,\widehat f^{(k)}(X_i)\big(\widehat f^{(l)}(X_i)-Y_i\big)\]
+        residuals on source $l$'s data, reweighted by the density ratio $\omega^{(l)}=d\Q_X/d\mathbf P^{(l)}_X$,
+        assumed bounded (Assumption 3) and estimated
+\end{itemize}
+
+\column{0.48\textwidth}
+\footnotesize
+\textbf{Ours: use the fitted models as the sources, $g_l=\widehat f^{(l)}$}
+\begin{itemize}
+  \item $\widehat\Gamma$ = plain average of $g_kg_l$ on the $N$ unlabelled points: unbiased for the Gram matrix of the
+        \emph{fitted} models, no correction
+  \item $\widehat b_l=\frac1m\sum_iY_i\,g_l(X_i)$ uses \emph{target} labels: unbiased, no density ratios
+  \item the price: the target is not exactly a mixture of the fitted models, and $\widehat\Gamma\ne\Gamma$;
+        both are absorbed by \textbf{widening each window}: $w_l\to w_l+\varepsilon_N+\delta_n\widehat B$
+\end{itemize}
+\vspace{0.2em}
+{\scriptsize $\delta_n$: error of the fitted models (Assumption 2), failing with probability $\tau_n$;
+$\varepsilon_N\asymp 1/\sqrt N$: error of $\widehat\Gamma$, failing with probability $\delta$; $\widehat B$: bound on $\|g_l\|$ from $\widehat\Gamma$.}
+\end{columns}
+
+\vspace{0.2em}
+\begin{tikzpicture}
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=4pt,text width=0.95\textwidth,font=\footnotesize]
+  {\textbf{Theorem (fully empirical).} With probability $\ge1-\alpha-\delta-\tau_n$, the true weights stay in the widened set and
+   both certificates hold for the \emph{true} target, loosened by terms of size $\varepsilon_N$ and $\delta_n$.};
+\end{tikzpicture}
 \end{frame}
 
 % ----------------------------------------------------------------------------
@@ -1014,6 +803,45 @@ label set $[1,1.8]$, equal noise & \textbf{1.0} & \textbf{1.4} & 1.0 \\
    Reward is safest with very few labels; regret is least biased once the set is small.};
 \end{tikzpicture}
 \end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Backup: comparison with DRoL, what is guaranteed and what is not}
+\begin{columns}[T]
+\column{0.50\textwidth}
+\small
+On $E$, with DRoL's weights $q^{\mathrm D}$:
+\begin{enumerate}\footnotesize
+  \item \textbf{never certifies less:} $\widehat q^{\,\top}\Gamma\widehat q\ge q^{\mathrm D\top}\Gamma q^{\mathrm D}$
+  \item \textbf{worst possible error never larger:}
+        $\|g_{\widehat q}-f_\Q\|^2\le\|f_\Q\|^2-\widehat q^{\,\top}\Gamma\widehat q$
+  \item \textbf{actually better} when all DRoL weights are positive (then DRoL earns the same reward on every target)
+  \item \alert{can be worse} when a DRoL weight is $0$ (counterexample, right)
+\end{enumerate}
+
+\column{0.47\textwidth}
+\footnotesize
+\textbf{Counterexample} ($L=3$, truth $q^\circ=(0,0.2,0.8)$, box covers $b$):\\[3pt]
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& weights & guaranteed & actual \\
+\midrule
+DRoL & $(0.36,0.64,0)$ & $16.48$ & $\mathbf{22.96}$ \\
+reward rule & $(0.92,0,0.08)$ & $\mathbf{18.45}$ & $20.24$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.4em}
+DRoL's point lies on an edge that happens to be near the truth; the plausible set excludes that edge.
+\end{columns}
+
+\vspace{0.6em}
+\begin{tikzpicture}
+  \node[draw=ethblue,thick,rounded corners,fill=ethblue!6,inner sep=5pt,text width=0.93\textwidth,font=\footnotesize]
+  {\textbf{Claim for the talk:} we never guarantee less than DRoL and our worst error is never larger; when DRoL's
+   weights are all positive we beat it on every plausible target, but not always otherwise.};
+\end{tikzpicture}
 \end{frame}
 
 % ----------------------------------------------------------------------------
